@@ -1,0 +1,115 @@
+{
+  "optimization": {
+    "method": "Bounded multi-arrival search plus single-arrival and departure-snapshot alternatives; all candidates evaluated along actual voyage times.",
+    "candidates_evaluated": 7,
+    "same_speed": true,
+    "search": {
+      "arrival_labels_per_node": 4,
+      "arrival_bucket_hours": 2,
+      "expanded_labels": 1630,
+      "expansion_limit": 18000,
+      "time_limit_seconds": 20,
+      "heuristic_weight": 1.35,
+      "limit_reached": false
+    },
+    "single_arrival_limits": [],
+    "forecast_gap_repair": {
+      "attempts": 2,
+      "maximum_attempts": 2,
+      "budget_seconds": 20,
+      "requested_positions": 22,
+      "note": null,
+      "remaining_incomplete_candidates": 0
+    },
+    "positive_savings_require_complete_forecasts": true,
+    "timings": {
+      "baseline_geometry_seconds": 3.705,
+      "forecast_preparation_seconds": 0.947,
+      "sea_distance_index_seconds": 1.93,
+      "single_arrival_search_seconds": 6.872,
+      "multi_arrival_search_seconds": 3.989,
+      "forecast_gap_repair_seconds": 13.543,
+      "total_seconds": 31.565
+    },
+    "guaranteed_global_optimum": false,
+    "evaluation": "Candidates are re-evaluated in subsegments split at hourly forecast-selection and coverage-end boundaries.",
+    "missing_data_ranking_allowance": "Up to 25% of estimated segment fuel, proportional to missing current/wave/wind fields. Ranking only; never added to reported fuel or savings."
+  },
+  "interpretation": "Forecast-supported model estimate; uncalibrated ship model, not measured voyage savings. Harbour approaches excluded.",
+  "departure": "2026-11-13T02:12:59.159097Z",
+  "speed_knots": 12.0,
+  "evidence": {
+    "status": "SUPPORTED",
+    "label": "Forecast-supported model estimate",
+    "notes": [
+      "Fuel and windage parameters are illustrative and require vessel-specific calibration; these are model estimates, not measured voyage savings.",
+      "Coverage means valid model fields were available within the 100 km sampling radius; it does not establish forecast accuracy or local navigational safety."
+    ],
+    "minimum_coverage_pct": 100.0,
+    "complete_comparison": true,
+    "comparison": "Same cruise speed; same departure; both evaluated with voyage-time forecasts.",
+    "forecast_horizon_end": "2026-11-22T23:00:00Z"
+  },
+  "forecast_data": {
+    "status": "FRESH",
+    "automatic_refresh": true,
+    "refresh_interval_hours": 6,
+    "oldest_download_at": "2026-11-13T06:23:07.543581+05:30",
+    "download_age_hours": 1.34,
+    "last_attempt_at": null,
+    "last_error": null,
+    "refreshing": false,
+    "model_selection": "Open-Meteo Best Match; download time is not the model run time",
+    "uncertainty": "Forecast and fuel prediction errors have not been measured for these voyages.",
+    "corridor_status": "AVAILABLE",
+    "corridor_download_fresh": true,
+    "corridor_samples": 189,
+    "target_spacing_km": 35,
+    "corridor_width_each_side_km": 40,
+    "note": null,
+    "snapshot_id": "97eecc6fe61cbca8aaba",
+    "gap_refinement": {
+      "status": "AVAILABLE",
+      "requested_positions": 3,
+      "eligible_positions": 3,
+      "queried_positions": 3,
+      "position_cap_reached": false,
+      "cached": false,
+      "download_fresh": true,
+      "budget_seconds": 11.813000000000102,
+      "note": null
+    },
+    "maximum_interpolation_radius_km": 100
+  },
+  "mission_id": "route-c62514f50b",
+  "baseline": {
+    "fuel_t": 106.049,
+    "has_complete_forecasts": true,
+    "wind_coverage_pct": 100.0,
+    "wave_coverage_pct": 100.0,
+    "current_coverage_pct": 100.0
+  },
+  "route": "Mangaluru to Port Blair (offshore passage)",
+  "optimal": {
+    "fuel_t": 97.936,
+    "has_complete_forecasts": true,
+    "wind_coverage_pct": 100.0,
+    "wave_coverage_pct": 100.0,
+    "current_coverage_pct": 100.0
+  },
+  "savings": {
+    "fuel_t": 8.113,
+    "fuel_pct": 7.65,
+    "co2_t": 25.264,
+    "distance_nm": -15.8,
+    "eta_minutes": -196.0
+  },
+  "port_access": {
+    "origin_offshore_distance_km": 5.94,
+    "destination_offshore_distance_km": 16.73,
+    "method": "nearest_offshore",
+    "maximum_offshore_distance_km": 80,
+    "harbour_approaches_included": false,
+    "warnings": []
+  }
+}

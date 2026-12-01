@@ -1,0 +1,7 @@
+requests>=2.31
+python-dotenv>=1.0
+PyYAML>=6.0
+geopandas>=1.0
+shapely>=2.0
+numpy>=1.26
+zstandard>=0.22

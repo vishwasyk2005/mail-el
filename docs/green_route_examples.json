@@ -1,0 +1,511 @@
+{
+  "checked_at": "2026-11-13T01:32:54.635686+00:00",
+  "planned_at": "2026-11-13T02:30:00Z",
+  "speed_knots": 12,
+  "reference_fuel_tpd": 20,
+  "method": "Actual route API including route-area downloads, fixed-speed fuel comparison and bounded candidate searches.",
+  "meaning_of_full_coverage": "Current, wave and wind fields available for every evaluated segment on BOTH compared passages; not an accuracy score.",
+  "validation": "Illustrative, uncalibrated model estimates, not measured voyage savings.",
+  "cases": [
+    {
+      "origin_id": "mumbai",
+      "destination_id": "chennai",
+      "status": "OK",
+      "mission_id": "route-3459b7fdc9",
+      "origin": "Mumbai",
+      "destination": "Chennai",
+      "savings": {
+        "fuel_t": 0.005,
+        "fuel_pct": 0.01,
+        "co2_t": 0.014,
+        "distance_nm": -0.04,
+        "eta_minutes": 1.3
+      },
+      "coverage": {
+        "baseline": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        },
+        "optimized": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        }
+      },
+      "every_segment_has_all_three_fields": true,
+      "minimum_coverage_pct": 100.0,
+      "forecast_data": {
+        "status": "FRESH",
+        "automatic_refresh": true,
+        "refresh_interval_hours": 6,
+        "oldest_download_at": "2026-11-13T00:53:07.543581+00:00",
+        "download_age_hours": 0.68,
+        "last_attempt_at": null,
+        "last_error": null,
+        "refreshing": false,
+        "model_selection": "Open-Meteo Best Match; download time is not the model run time",
+        "uncertainty": "Forecast and fuel prediction errors have not been measured for these voyages.",
+        "corridor_status": "AVAILABLE",
+        "corridor_download_fresh": true,
+        "corridor_samples": 127,
+        "target_spacing_km": 35,
+        "corridor_width_each_side_km": 40,
+        "note": null,
+        "snapshot_id": "8b5549c4dea4acf6f1c8",
+        "maximum_interpolation_radius_km": 100
+      },
+      "optimization": {
+        "method": "Bounded multi-arrival search plus single-arrival and departure-snapshot alternatives; all candidates evaluated along actual voyage times.",
+        "candidates_evaluated": 7,
+        "same_speed": true,
+        "search": {
+          "arrival_labels_per_node": 4,
+          "arrival_bucket_hours": 2,
+          "expanded_labels": 1047,
+          "expansion_limit": 18000,
+          "time_limit_seconds": 20,
+          "heuristic_weight": 1.35,
+          "limit_reached": false
+        },
+        "single_arrival_limits": [],
+        "timings": {
+          "baseline_geometry_seconds": 2.895,
+          "forecast_preparation_seconds": 12.551,
+          "sea_distance_index_seconds": 2.749,
+          "single_arrival_search_seconds": 13.559,
+          "multi_arrival_search_seconds": 3.538,
+          "total_seconds": 36.289
+        },
+        "guaranteed_global_optimum": false,
+        "evaluation": "Candidates are re-evaluated in subsegments split at hourly forecast-selection and coverage-end boundaries.",
+        "missing_data_ranking_allowance": "Up to 25% of estimated segment fuel, proportional to missing current/wave/wind fields. Ranking only; never added to reported fuel or savings."
+      },
+      "evidence": {
+        "status": "SUPPORTED",
+        "label": "Forecast-supported model estimate",
+        "notes": [
+          "Fuel and windage parameters are illustrative and require vessel-specific calibration; these are model estimates, not measured voyage savings.",
+          "Coverage means valid model fields were available within the 100 km sampling radius; it does not establish forecast accuracy or local navigational safety.",
+          "The small estimated difference should not be treated as a demonstrated operational saving without a quantified model-error assessment."
+        ],
+        "minimum_coverage_pct": 100.0,
+        "comparison": "Same cruise speed; same departure; both evaluated with voyage-time forecasts.",
+        "forecast_horizon_end": "2026-11-22T23:00:00Z"
+      },
+      "port_access": {
+        "origin_offshore_distance_km": 10.4,
+        "destination_offshore_distance_km": 14.79,
+        "method": "nearest_offshore",
+        "maximum_offshore_distance_km": 80,
+        "harbour_approaches_included": false,
+        "warnings": []
+      },
+      "baseline_fuel_t": 79.37,
+      "optimal_fuel_t": 79.365,
+      "report_url": "http://127.0.0.1:8000/api/reports/route-3459b7fdc9",
+      "mission_file": ".run\\route-examples\\mumbai-to-chennai.json",
+      "seconds": 46.86
+    },
+    {
+      "origin_id": "mumbai",
+      "destination_id": "visakhapatnam-1730089189",
+      "status": "OK",
+      "mission_id": "route-6a7f17753f",
+      "origin": "Mumbai",
+      "destination": "Visakhapatnam",
+      "savings": {
+        "fuel_t": 1.167,
+        "fuel_pct": 1.01,
+        "co2_t": 3.633,
+        "distance_nm": -9.68,
+        "eta_minutes": 41.0
+      },
+      "coverage": {
+        "baseline": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        },
+        "optimized": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        }
+      },
+      "every_segment_has_all_three_fields": true,
+      "minimum_coverage_pct": 100.0,
+      "forecast_data": {
+        "status": "FRESH",
+        "automatic_refresh": true,
+        "refresh_interval_hours": 6,
+        "oldest_download_at": "2026-11-13T00:53:07.543581+00:00",
+        "download_age_hours": 0.69,
+        "last_attempt_at": null,
+        "last_error": null,
+        "refreshing": false,
+        "model_selection": "Open-Meteo Best Match; download time is not the model run time",
+        "uncertainty": "Forecast and fuel prediction errors have not been measured for these voyages.",
+        "corridor_status": "AVAILABLE",
+        "corridor_download_fresh": true,
+        "corridor_samples": 183,
+        "target_spacing_km": 35,
+        "corridor_width_each_side_km": 40,
+        "note": null,
+        "snapshot_id": "d3b439550a0c45719cc7",
+        "maximum_interpolation_radius_km": 100
+      },
+      "optimization": {
+        "method": "Bounded multi-arrival search plus single-arrival and departure-snapshot alternatives; all candidates evaluated along actual voyage times.",
+        "candidates_evaluated": 3,
+        "same_speed": true,
+        "search": {
+          "arrival_labels_per_node": 4,
+          "arrival_bucket_hours": 2,
+          "expanded_labels": 18000,
+          "expansion_limit": 18000,
+          "time_limit_seconds": 20,
+          "heuristic_weight": 1.35,
+          "limit_reached": true
+        },
+        "single_arrival_limits": [],
+        "timings": {
+          "baseline_geometry_seconds": 1.789,
+          "forecast_preparation_seconds": 16.355,
+          "sea_distance_index_seconds": 5.219,
+          "single_arrival_search_seconds": 16.086,
+          "multi_arrival_search_seconds": 5.809,
+          "total_seconds": 46.875
+        },
+        "guaranteed_global_optimum": false,
+        "evaluation": "Candidates are re-evaluated in subsegments split at hourly forecast-selection and coverage-end boundaries.",
+        "missing_data_ranking_allowance": "Up to 25% of estimated segment fuel, proportional to missing current/wave/wind fields. Ranking only; never added to reported fuel or savings."
+      },
+      "evidence": {
+        "status": "SUPPORTED",
+        "label": "Forecast-supported model estimate",
+        "notes": [
+          "Fuel and windage parameters are illustrative and require vessel-specific calibration; these are model estimates, not measured voyage savings.",
+          "Coverage means valid model fields were available within the 100 km sampling radius; it does not establish forecast accuracy or local navigational safety.",
+          "The route search reached a calculation limit; other lower-fuel passages may exist beyond the assessed candidates."
+        ],
+        "minimum_coverage_pct": 100.0,
+        "comparison": "Same cruise speed; same departure; both evaluated with voyage-time forecasts.",
+        "forecast_horizon_end": "2026-11-22T23:00:00Z"
+      },
+      "port_access": {
+        "origin_offshore_distance_km": 10.4,
+        "destination_offshore_distance_km": 13.96,
+        "method": "nearest_offshore",
+        "maximum_offshore_distance_km": 80,
+        "harbour_approaches_included": false,
+        "warnings": []
+      },
+      "baseline_fuel_t": 115.13,
+      "optimal_fuel_t": 113.963,
+      "report_url": "http://127.0.0.1:8000/api/reports/route-6a7f17753f",
+      "mission_file": ".run\\route-examples\\mumbai-to-visakhapatnam-1730089189.json",
+      "seconds": 47.02
+    },
+    {
+      "origin_id": "mangaluru",
+      "destination_id": "chennai",
+      "status": "OK",
+      "mission_id": "route-52aea06a4b",
+      "origin": "Mangaluru",
+      "destination": "Chennai",
+      "savings": {
+        "fuel_t": 0,
+        "fuel_pct": 0.0,
+        "co2_t": 0.0,
+        "distance_nm": 0.0,
+        "eta_minutes": 0.0
+      },
+      "coverage": {
+        "baseline": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        },
+        "optimized": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        }
+      },
+      "every_segment_has_all_three_fields": true,
+      "minimum_coverage_pct": 100.0,
+      "forecast_data": {
+        "status": "FRESH",
+        "automatic_refresh": true,
+        "refresh_interval_hours": 6,
+        "oldest_download_at": "2026-11-13T00:53:07.543581+00:00",
+        "download_age_hours": 0.7,
+        "last_attempt_at": null,
+        "last_error": null,
+        "refreshing": false,
+        "model_selection": "Open-Meteo Best Match; download time is not the model run time",
+        "uncertainty": "Forecast and fuel prediction errors have not been measured for these voyages.",
+        "corridor_status": "AVAILABLE",
+        "corridor_download_fresh": true,
+        "corridor_samples": 86,
+        "target_spacing_km": 35,
+        "corridor_width_each_side_km": 40,
+        "note": null,
+        "snapshot_id": "ec89ef7cb6d57d2c0cd5",
+        "maximum_interpolation_radius_km": 100
+      },
+      "optimization": {
+        "method": "Bounded multi-arrival search plus single-arrival and departure-snapshot alternatives; all candidates evaluated along actual voyage times.",
+        "candidates_evaluated": 6,
+        "same_speed": true,
+        "search": {
+          "arrival_labels_per_node": 4,
+          "arrival_bucket_hours": 2,
+          "expanded_labels": 6994,
+          "expansion_limit": 18000,
+          "time_limit_seconds": 20,
+          "heuristic_weight": 1.35,
+          "limit_reached": false
+        },
+        "single_arrival_limits": [],
+        "timings": {
+          "baseline_geometry_seconds": 0.669,
+          "forecast_preparation_seconds": 0.425,
+          "sea_distance_index_seconds": 4.924,
+          "single_arrival_search_seconds": 6.958,
+          "multi_arrival_search_seconds": 9.812,
+          "total_seconds": 23.255
+        },
+        "guaranteed_global_optimum": false,
+        "evaluation": "Candidates are re-evaluated in subsegments split at hourly forecast-selection and coverage-end boundaries.",
+        "missing_data_ranking_allowance": "Up to 25% of estimated segment fuel, proportional to missing current/wave/wind fields. Ranking only; never added to reported fuel or savings."
+      },
+      "evidence": {
+        "status": "SUPPORTED",
+        "label": "Forecast-supported model estimate",
+        "notes": [
+          "Fuel and windage parameters are illustrative and require vessel-specific calibration; these are model estimates, not measured voyage savings.",
+          "Coverage means valid model fields were available within the 100 km sampling radius; it does not establish forecast accuracy or local navigational safety.",
+          "The small estimated difference should not be treated as a demonstrated operational saving without a quantified model-error assessment.",
+          "The assessed alternative routes did not improve on the baseline route under these conditions; zero saving is valid."
+        ],
+        "minimum_coverage_pct": 100.0,
+        "comparison": "Same cruise speed; same departure; both evaluated with voyage-time forecasts.",
+        "forecast_horizon_end": "2026-11-22T23:00:00Z"
+      },
+      "port_access": {
+        "origin_offshore_distance_km": 11.24,
+        "destination_offshore_distance_km": 11.15,
+        "method": "nearest_offshore",
+        "maximum_offshore_distance_km": 80,
+        "harbour_approaches_included": false,
+        "warnings": []
+      },
+      "baseline_fuel_t": 53.781,
+      "optimal_fuel_t": 53.781,
+      "report_url": "http://127.0.0.1:8000/api/reports/route-52aea06a4b",
+      "mission_file": ".run\\route-examples\\mangaluru-to-chennai.json",
+      "seconds": 23.52
+    },
+    {
+      "origin_id": "colombo-1730089217",
+      "destination_id": "visakhapatnam-1730089189",
+      "status": "OK",
+      "mission_id": "route-320bf84ea8",
+      "origin": "Colombo",
+      "destination": "Visakhapatnam",
+      "savings": {
+        "fuel_t": 0.869,
+        "fuel_pct": 1.44,
+        "co2_t": 2.706,
+        "distance_nm": -0.31,
+        "eta_minutes": -78.1
+      },
+      "coverage": {
+        "baseline": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        },
+        "optimized": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        }
+      },
+      "every_segment_has_all_three_fields": true,
+      "minimum_coverage_pct": 100.0,
+      "forecast_data": {
+        "status": "FRESH",
+        "automatic_refresh": true,
+        "refresh_interval_hours": 6,
+        "oldest_download_at": "2026-11-13T00:53:07.543581+00:00",
+        "download_age_hours": 0.7,
+        "last_attempt_at": null,
+        "last_error": null,
+        "refreshing": false,
+        "model_selection": "Open-Meteo Best Match; download time is not the model run time",
+        "uncertainty": "Forecast and fuel prediction errors have not been measured for these voyages.",
+        "corridor_status": "AVAILABLE",
+        "corridor_download_fresh": true,
+        "corridor_samples": 103,
+        "target_spacing_km": 35,
+        "corridor_width_each_side_km": 40,
+        "note": null,
+        "snapshot_id": "81c93ed7983fc57e2324",
+        "maximum_interpolation_radius_km": 100
+      },
+      "optimization": {
+        "method": "Bounded multi-arrival search plus single-arrival and departure-snapshot alternatives; all candidates evaluated along actual voyage times.",
+        "candidates_evaluated": 6,
+        "same_speed": true,
+        "search": {
+          "arrival_labels_per_node": 4,
+          "arrival_bucket_hours": 2,
+          "expanded_labels": 8445,
+          "expansion_limit": 18000,
+          "time_limit_seconds": 20,
+          "heuristic_weight": 1.35,
+          "limit_reached": false
+        },
+        "single_arrival_limits": [],
+        "timings": {
+          "baseline_geometry_seconds": 0.454,
+          "forecast_preparation_seconds": 7.536,
+          "sea_distance_index_seconds": 2.548,
+          "single_arrival_search_seconds": 5.18,
+          "multi_arrival_search_seconds": 12.547,
+          "total_seconds": 28.656
+        },
+        "guaranteed_global_optimum": false,
+        "evaluation": "Candidates are re-evaluated in subsegments split at hourly forecast-selection and coverage-end boundaries.",
+        "missing_data_ranking_allowance": "Up to 25% of estimated segment fuel, proportional to missing current/wave/wind fields. Ranking only; never added to reported fuel or savings."
+      },
+      "evidence": {
+        "status": "SUPPORTED",
+        "label": "Forecast-supported model estimate",
+        "notes": [
+          "Fuel and windage parameters are illustrative and require vessel-specific calibration; these are model estimates, not measured voyage savings.",
+          "Coverage means valid model fields were available within the 100 km sampling radius; it does not establish forecast accuracy or local navigational safety."
+        ],
+        "minimum_coverage_pct": 100.0,
+        "comparison": "Same cruise speed; same departure; both evaluated with voyage-time forecasts.",
+        "forecast_horizon_end": "2026-11-22T23:00:00Z"
+      },
+      "port_access": {
+        "origin_offshore_distance_km": 11.44,
+        "destination_offshore_distance_km": 3.81,
+        "method": "nearest_offshore",
+        "maximum_offshore_distance_km": 80,
+        "harbour_approaches_included": false,
+        "warnings": []
+      },
+      "baseline_fuel_t": 60.263,
+      "optimal_fuel_t": 59.394,
+      "report_url": "http://127.0.0.1:8000/api/reports/route-320bf84ea8",
+      "mission_file": ".run\\route-examples\\colombo-1730089217-to-visakhapatnam-1730089189.json",
+      "seconds": 28.85
+    },
+    {
+      "origin_id": "muscat-1730089259",
+      "destination_id": "kochi",
+      "status": "OK",
+      "mission_id": "route-0f2a4029ec",
+      "origin": "Muscat",
+      "destination": "Kochi",
+      "savings": {
+        "fuel_t": 0.409,
+        "fuel_pct": 0.44,
+        "co2_t": 1.274,
+        "distance_nm": -2.98,
+        "eta_minutes": -28.3
+      },
+      "coverage": {
+        "baseline": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        },
+        "optimized": {
+          "current_coverage_pct": 100.0,
+          "wave_coverage_pct": 100.0,
+          "wind_coverage_pct": 100.0
+        }
+      },
+      "every_segment_has_all_three_fields": true,
+      "minimum_coverage_pct": 100.0,
+      "forecast_data": {
+        "status": "FRESH",
+        "automatic_refresh": true,
+        "refresh_interval_hours": 6,
+        "oldest_download_at": "2026-11-13T00:53:12.812359+00:00",
+        "download_age_hours": 0.71,
+        "last_attempt_at": null,
+        "last_error": null,
+        "refreshing": false,
+        "model_selection": "Open-Meteo Best Match; download time is not the model run time",
+        "uncertainty": "Forecast and fuel prediction errors have not been measured for these voyages.",
+        "corridor_status": "AVAILABLE",
+        "corridor_download_fresh": true,
+        "corridor_samples": 210,
+        "target_spacing_km": 35,
+        "corridor_width_each_side_km": 40,
+        "note": null,
+        "snapshot_id": "7941981c8f9b86ea6367",
+        "maximum_interpolation_radius_km": 100
+      },
+      "optimization": {
+        "method": "Bounded multi-arrival search plus single-arrival and departure-snapshot alternatives; all candidates evaluated along actual voyage times.",
+        "candidates_evaluated": 6,
+        "same_speed": true,
+        "search": {
+          "arrival_labels_per_node": 4,
+          "arrival_bucket_hours": 2,
+          "expanded_labels": 150,
+          "expansion_limit": 18000,
+          "time_limit_seconds": 20,
+          "heuristic_weight": 1.35,
+          "limit_reached": false
+        },
+        "single_arrival_limits": [],
+        "timings": {
+          "baseline_geometry_seconds": 1.374,
+          "forecast_preparation_seconds": 12.586,
+          "sea_distance_index_seconds": 4.1,
+          "single_arrival_search_seconds": 7.989,
+          "multi_arrival_search_seconds": 0.373,
+          "total_seconds": 27.004
+        },
+        "guaranteed_global_optimum": false,
+        "evaluation": "Candidates are re-evaluated in subsegments split at hourly forecast-selection and coverage-end boundaries.",
+        "missing_data_ranking_allowance": "Up to 25% of estimated segment fuel, proportional to missing current/wave/wind fields. Ranking only; never added to reported fuel or savings."
+      },
+      "evidence": {
+        "status": "SUPPORTED",
+        "label": "Forecast-supported model estimate",
+        "notes": [
+          "Fuel and windage parameters are illustrative and require vessel-specific calibration; these are model estimates, not measured voyage savings.",
+          "Coverage means valid model fields were available within the 100 km sampling radius; it does not establish forecast accuracy or local navigational safety.",
+          "The small estimated difference should not be treated as a demonstrated operational saving without a quantified model-error assessment."
+        ],
+        "minimum_coverage_pct": 100.0,
+        "comparison": "Same cruise speed; same departure; both evaluated with voyage-time forecasts.",
+        "forecast_horizon_end": "2026-11-22T23:00:00Z"
+      },
+      "port_access": {
+        "origin_offshore_distance_km": 17.57,
+        "destination_offshore_distance_km": 16.5,
+        "method": "nearest_offshore",
+        "maximum_offshore_distance_km": 80,
+        "harbour_approaches_included": false,
+        "warnings": []
+      },
+      "baseline_fuel_t": 92.742,
+      "optimal_fuel_t": 92.333,
+      "report_url": "http://127.0.0.1:8000/api/reports/route-0f2a4029ec",
+      "mission_file": ".run\\route-examples\\muscat-1730089259-to-kochi.json",
+      "seconds": 27.27
+    }
+  ]
+}

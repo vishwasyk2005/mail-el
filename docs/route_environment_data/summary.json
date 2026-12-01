@@ -1,0 +1,297 @@
+{
+  "source": "Exact saved model forecast comparisons; no new API download or route calculation.",
+  "direction_convention": "Current bearings point TOWARD flow. Wind and wave bearings identify where they come FROM. Degrees clockwise from north.",
+  "averages": "Distance-weighted over evaluated voyage segments; min/max are along the evaluated path, not regional bounds.",
+  "wave_period_note": "Period is provided as forecast context; it does not enter the current fuel formula.",
+  "limitation": "Interpolated numerical model forecasts and illustrative vessel model; not sensor measurements or calibrated voyage fuel.",
+  "cases": [
+    {
+      "route": "Paradip to Chennai",
+      "mission_id": "route-a36a42ab78",
+      "snapshot_id": "bddd646cbc989d4f5057",
+      "departure_utc": "2026-11-13T03:00:00Z",
+      "speed_through_water_knots": 12.0,
+      "reference_fuel_tpd": 20.0,
+      "savings": {
+        "fuel_t": 0.859,
+        "fuel_pct": 2.23,
+        "co2_t": 2.676,
+        "distance_nm": -6.14,
+        "eta_minutes": -54.3
+      },
+      "paths": {
+        "baseline": {
+          "segments": 108,
+          "distance_nm": 563.089,
+          "duration_hours": 44.762,
+          "fuel_t": 38.577,
+          "co2_t": 120.128,
+          "forecast_coverage_pct": {
+            "current": 100.0,
+            "wave": 100.0,
+            "wind": 100.0
+          },
+          "metrics": {
+            "wave_height_m": {
+              "distance_weighted_mean": 1.362399,
+              "minimum": 0.969608,
+              "maximum": 1.59973,
+              "coverage_pct": 100.0
+            },
+            "wave_period_seconds": {
+              "distance_weighted_mean": 7.236821,
+              "minimum": 5.996833,
+              "maximum": 9.798358,
+              "coverage_pct": 100.0
+            },
+            "current_speed_ms": {
+              "distance_weighted_mean": 0.452487,
+              "minimum": 0.045861,
+              "maximum": 1.251865,
+              "coverage_pct": 100.0
+            },
+            "current_speed_knots": {
+              "distance_weighted_mean": 0.879565,
+              "minimum": 0.089148,
+              "maximum": 2.433432,
+              "coverage_pct": 100.0
+            },
+            "current_assistance_knots": {
+              "distance_weighted_mean": 0.61615,
+              "minimum": -0.732713,
+              "maximum": 2.22636,
+              "coverage_pct": 100.0
+            },
+            "wind_speed_ms": {
+              "distance_weighted_mean": 7.440014,
+              "minimum": 3.848506,
+              "maximum": 9.574615,
+              "coverage_pct": 100.0
+            },
+            "wind_speed_knots": {
+              "distance_weighted_mean": 14.46223,
+              "minimum": 7.480898,
+              "maximum": 18.611562,
+              "coverage_pct": 100.0
+            }
+          },
+          "fuel_components_t": {
+            "calm_water_fuel_t": 39.1034,
+            "current_effect_t": -1.8018,
+            "wave_effect_t": 1.2751,
+            "wind_effect_t": 0.0,
+            "attribution_order": "calm -> currents -> waves -> wind"
+          }
+        },
+        "optimized": {
+          "segments": 102,
+          "distance_nm": 569.231,
+          "duration_hours": 43.857,
+          "fuel_t": 37.717,
+          "co2_t": 117.452,
+          "forecast_coverage_pct": {
+            "current": 100.0,
+            "wave": 100.0,
+            "wind": 100.0
+          },
+          "metrics": {
+            "wave_height_m": {
+              "distance_weighted_mean": 1.289941,
+              "minimum": 1.000309,
+              "maximum": 1.556563,
+              "coverage_pct": 100.0
+            },
+            "wave_period_seconds": {
+              "distance_weighted_mean": 7.365273,
+              "minimum": 5.90603,
+              "maximum": 9.798358,
+              "coverage_pct": 100.0
+            },
+            "current_speed_ms": {
+              "distance_weighted_mean": 0.577005,
+              "minimum": 0.070005,
+              "maximum": 1.251731,
+              "coverage_pct": 100.0
+            },
+            "current_speed_knots": {
+              "distance_weighted_mean": 1.121608,
+              "minimum": 0.136079,
+              "maximum": 2.43317,
+              "coverage_pct": 100.0
+            },
+            "current_assistance_knots": {
+              "distance_weighted_mean": 1.01212,
+              "minimum": 0.055589,
+              "maximum": 2.226566,
+              "coverage_pct": 100.0
+            },
+            "wind_speed_ms": {
+              "distance_weighted_mean": 7.199896,
+              "minimum": 3.848506,
+              "maximum": 8.803579,
+              "coverage_pct": 100.0
+            },
+            "wind_speed_knots": {
+              "distance_weighted_mean": 13.995479,
+              "minimum": 7.480898,
+              "maximum": 17.112788,
+              "coverage_pct": 100.0
+            }
+          },
+          "fuel_components_t": {
+            "calm_water_fuel_t": 39.5299,
+            "current_effect_t": -2.9825,
+            "wave_effect_t": 1.1699,
+            "wind_effect_t": 0.0,
+            "attribution_order": "calm -> currents -> waves -> wind"
+          }
+        }
+      },
+      "segment_csv": "nga-1011-to-chennai-waves-currents-wind.csv"
+    },
+    {
+      "route": "Paradip to Kamarajar Port",
+      "mission_id": "route-8317940fe6",
+      "snapshot_id": "b6ccb314ee2b28bc4eac",
+      "departure_utc": "2026-11-13T03:00:00Z",
+      "speed_through_water_knots": 12.0,
+      "reference_fuel_tpd": 20.0,
+      "savings": {
+        "fuel_t": 0.927,
+        "fuel_pct": 2.42,
+        "co2_t": 2.888,
+        "distance_nm": -6.1,
+        "eta_minutes": -57.6
+      },
+      "paths": {
+        "baseline": {
+          "segments": 107,
+          "distance_nm": 558.009,
+          "duration_hours": 44.487,
+          "fuel_t": 38.309,
+          "co2_t": 119.293,
+          "forecast_coverage_pct": {
+            "current": 100.0,
+            "wave": 100.0,
+            "wind": 100.0
+          },
+          "metrics": {
+            "wave_height_m": {
+              "distance_weighted_mean": 1.340429,
+              "minimum": 0.772661,
+              "maximum": 1.577546,
+              "coverage_pct": 100.0
+            },
+            "wave_period_seconds": {
+              "distance_weighted_mean": 7.246,
+              "minimum": 6.002452,
+              "maximum": 9.73037,
+              "coverage_pct": 100.0
+            },
+            "current_speed_ms": {
+              "distance_weighted_mean": 0.424887,
+              "minimum": 0.001938,
+              "maximum": 1.045825,
+              "coverage_pct": 100.0
+            },
+            "current_speed_knots": {
+              "distance_weighted_mean": 0.825914,
+              "minimum": 0.003767,
+              "maximum": 2.03292,
+              "coverage_pct": 100.0
+            },
+            "current_assistance_knots": {
+              "distance_weighted_mean": 0.575233,
+              "minimum": -0.675336,
+              "maximum": 1.879451,
+              "coverage_pct": 100.0
+            },
+            "wind_speed_ms": {
+              "distance_weighted_mean": 7.325393,
+              "minimum": 3.62222,
+              "maximum": 9.549244,
+              "coverage_pct": 100.0
+            },
+            "wind_speed_knots": {
+              "distance_weighted_mean": 14.239425,
+              "minimum": 7.041033,
+              "maximum": 18.562245,
+              "coverage_pct": 100.0
+            }
+          },
+          "fuel_components_t": {
+            "calm_water_fuel_t": 38.7506,
+            "current_effect_t": -1.678,
+            "wave_effect_t": 1.2359,
+            "wind_effect_t": 0.0,
+            "attribution_order": "calm -> currents -> waves -> wind"
+          }
+        },
+        "optimized": {
+          "segments": 102,
+          "distance_nm": 564.106,
+          "duration_hours": 43.527,
+          "fuel_t": 37.381,
+          "co2_t": 116.405,
+          "forecast_coverage_pct": {
+            "current": 100.0,
+            "wave": 100.0,
+            "wind": 100.0
+          },
+          "metrics": {
+            "wave_height_m": {
+              "distance_weighted_mean": 1.25133,
+              "minimum": 0.772661,
+              "maximum": 1.522246,
+              "coverage_pct": 100.0
+            },
+            "wave_period_seconds": {
+              "distance_weighted_mean": 7.417797,
+              "minimum": 5.952452,
+              "maximum": 9.753319,
+              "coverage_pct": 100.0
+            },
+            "current_speed_ms": {
+              "distance_weighted_mean": 0.574249,
+              "minimum": 0.018376,
+              "maximum": 1.429834,
+              "coverage_pct": 100.0
+            },
+            "current_speed_knots": {
+              "distance_weighted_mean": 1.116252,
+              "minimum": 0.035719,
+              "maximum": 2.779375,
+              "coverage_pct": 100.0
+            },
+            "current_assistance_knots": {
+              "distance_weighted_mean": 0.995573,
+              "minimum": -0.02951,
+              "maximum": 2.743713,
+              "coverage_pct": 100.0
+            },
+            "wind_speed_ms": {
+              "distance_weighted_mean": 6.958931,
+              "minimum": 3.62222,
+              "maximum": 8.936684,
+              "coverage_pct": 100.0
+            },
+            "wind_speed_knots": {
+              "distance_weighted_mean": 13.527081,
+              "minimum": 7.041033,
+              "maximum": 17.371525,
+              "coverage_pct": 100.0
+            }
+          },
+          "fuel_components_t": {
+            "calm_water_fuel_t": 39.174,
+            "current_effect_t": -2.9012,
+            "wave_effect_t": 1.1083,
+            "wind_effect_t": 0.0,
+            "attribution_order": "calm -> currents -> waves -> wind"
+          }
+        }
+      },
+      "segment_csv": "nga-1011-to-nga-742-waves-currents-wind.csv"
+    }
+  ]
+}
