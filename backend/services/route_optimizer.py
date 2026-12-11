@@ -7,7 +7,11 @@ from backend.services.route_environment import RouteEnvironment
 from backend.services.geospatial import get_land_mask,haversine,bearing
 from backend.models.fuel_model import segment_estimate,WIND_MODEL_ASSUMPTIONS
 from backend.services.forecast_environment import select_forecast,utc_time,iso,numeric,SPEED_FACTORS
+from backend.services.data_catalog import records
+from backend.services.port_access import APPROACHES, PortAccessError, grid_endpoint
+from backend.services import palk_passage
 from backend.services.route_search import arrival_candidates
+from backend.services.voyage_tracks import local_legs, select_itinerary, MAX_AGE
 
 class RouteUnavailable(ValueError):
     pass
@@ -41,8 +45,8 @@ def nearest_environment(lat,lon,marine,max_distance_km=600,planned_at=None):
 
 def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_tpd=24,
                    safety_buffer_km=1, land=None, planned_at=None, weather=None, forecast_loader=None,
-                   forecast_enricher=None):
-    """Compare a shortest sea path and bounded time-aware candidates at equal STW.
+                   forecast_enricher=None, voyage_legs=None):
+    """Compare a recorded or estimated passage and bounded time-aware candidates at equal STW.
 
     Several arrival labels per node explore time-dependent alternatives within
     explicit runtime bounds. No globally optimal voyage is certified.
@@ -62,12 +66,30 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
         raise RouteUnavailable('Choose two distinct ports at least 3 km apart.')
     if haversine(a, b) > 3500:
         raise RouteUnavailable('This regional routing graph supports port pairs up to 3,500 km apart.')
+    cutoff = min(utc_time(), forecast_reference)
+    voyage = select_itinerary(local_legs(cutoff) if voyage_legs is None else voyage_legs,
+                              str(origin.get('id')), str(destination.get('id')), land, (origin, destination))
     minlat, maxlat = min(a[0], b[0]) - 1.7, max(a[0], b[0]) + 1.7
     minlon, maxlon = min(a[1], b[1]) - 1.7, max(a[1], b[1]) + 1.7
     cross_peninsula = ((a[1] < 78.5 < b[1] or b[1] < 78.5 < a[1])
                        and (a[0] > 8.5 or b[0] > 8.5))
     if cross_peninsula:
         minlat, minlon, maxlon = min(minlat, 5.0), min(minlon, 74.0), max(maxlon, 82.5)
+    near_crossing = (minlon < palk_passage.EAST and maxlon > palk_passage.WEST and
+                     minlat < palk_passage.NORTH and maxlat > palk_passage.SOUTH)
+    if near_crossing:
+        # The grid needs room to go south and east of Sri Lanka even when both
+        # selected ports lie close to the strait.
+        minlat, minlon, maxlon = min(minlat, 5.0), min(minlon, 79.0), max(maxlon, 82.5)
+    for port in (origin, destination):
+        if not voyage and port.get('id') in APPROACHES:
+            lat, lon = APPROACHES[port['id']][0]
+            minlat, maxlat = min(minlat, lat-.4), max(maxlat, lat+.4)
+            minlon, maxlon = min(minlon, lon-.4), max(maxlon, lon+.4)
+    if voyage:
+        positions = [p for _, points in voyage for p in points]
+        minlat, maxlat = min(minlat, min(y for y, x in positions)-.2), max(maxlat, max(y for y, x in positions)+.2)
+        minlon, maxlon = min(minlon, min(x for y, x in positions)-.2), max(maxlon, max(x for y, x in positions)+.2)
     step = max(.10, (maxlat - minlat) / 115, (maxlon - minlon) / 115)
     rows, cols = math.ceil((maxlat - minlat) / step), math.ceil((maxlon - minlon) / step)
     nodes = {}
@@ -78,16 +100,6 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
                 nodes[y, x] = point
     if not nodes:
         raise RouteUnavailable('No navigable water nodes in this regional graph.')
-    start = min(nodes, key=lambda n: haversine(a, nodes[n]))
-    end = min(nodes, key=lambda n: haversine(b, nodes[n]))
-    initial_start, initial_end = start, end
-    port_access_method = 'nearest_offshore'
-    port_access_limit_km = 80
-    port_access_warnings = []
-    if start == end:
-        raise RouteUnavailable('Both ports snap to the same offshore grid node. Choose farther-apart ports; this grid cannot resolve their passage.')
-    if haversine(a, nodes[start]) > 150 or haversine(b, nodes[end]) > 150:
-        raise RouteUnavailable('A port could not be connected to the regional offshore grid within 150 km. Harbour and inland approaches cannot be modeled by this grid.')
     offsets = [(dy, dx) for dy in range(-2, 3) for dx in range(-2, 3)
                if (dy or dx) and math.gcd(abs(dy), abs(dx)) == 1]
     geometry_cache, rejected, visited = {}, set(), set()
@@ -99,27 +111,31 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
     sea_remaining = {}
     search_limits = []
 
-    def heuristic(node, objective='fuel'):
+    terminal_links = defaultdict(list)
+
+    def heuristic(node):
         if node not in remaining_distance:
             remaining_distance[node] = haversine(nodes[node], nodes[end]) / 1.852
-        distance = sea_remaining.get(node, remaining_distance[node]) if objective != 'distance' else remaining_distance[node]
-        return distance * (1 if objective == 'distance' else fuel_lower_bound_per_nm)
+        return sea_remaining.get(node, remaining_distance[node]) * fuel_lower_bound_per_nm
+
+    def edge_data(p, q):
+        return {'distance_nm': haversine(p, q) / 1.852, 'heading': bearing(p, q),
+                'start': p, 'end': q, 'midpoint': ((p[0]+q[0])/2, (p[1]+q[1])/2)}
 
     def neighbors(node):
-        for dy, dx in offsets:
-            other = (node[0] + dy, node[1] + dx)
-            key = (node, other)
+        candidates = list(terminal_links.get(node, ()))
+        if node[0] >= 0:
+            candidates.extend((node[0]+dy, node[1]+dx) for dy, dx in offsets)
+        for other in candidates:
+            key = node, other
             if other not in nodes or key in rejected:
                 continue
             if key not in geometry_cache:
                 p, q = nodes[node], nodes[other]
-                if land.intersects(p, q):
+                if land.blocks_cargo_edge(p, q):
                     rejected.update((key, (other, node)))
                     continue
-                geometry_cache[key] = {
-                    'distance_nm': haversine(p, q) / 1.852, 'heading': bearing(p, q),
-                    'start': p, 'end': q,
-                    'midpoint': ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)}
+                geometry_cache[key] = edge_data(p, q)
             yield other, geometry_cache[key]
 
     def condition_estimate(distance_nm, heading, env, when):
@@ -152,111 +168,70 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
         env = field.at(*edge['midpoint'], planned_at=when)
         return condition_estimate(edge['distance_nm'], edge['heading'], env, when)
 
-    def search(objective, fixed_time=False):
-        deadline = time.monotonic() + 15 if objective != 'distance' else float('inf')
-        costs, elapsed, previous = {start: 0}, {start: 0}, {}
-        queue, closed = [(heuristic(start, objective), 0, start)], set()
-        if objective == 'distance':
-            distance_component.clear()
+    def reconstruct(previous, node):
+        path = [node]
+        while node in previous:
+            node = previous[node]
+            path.append(node)
+        return path[::-1]
+
+    def estimate_baseline():
+        # Dijkstra uses only distance travelled. No destination heuristic or forecasts.
+        distance_component.clear()
+        distances, previous = {start: 0.0}, {}
+        queue = [(0.0, start)]
+        while queue:
+            distance, node = heapq.heappop(queue)
+            if node in distance_component:
+                continue
+            distance_component.add(node)
+            if node == end:
+                return reconstruct(previous, node)
+            for neighbor, edge in neighbors(node):
+                proposed = distance + edge['distance_nm']
+                if proposed < distances.get(neighbor, math.inf):
+                    distances[neighbor] = proposed
+                    previous[neighbor] = node
+                    heapq.heappush(queue, (proposed, neighbor))
+        raise RouteUnavailable('No land-clear connection was found between these offshore endpoints.')
+
+    def search_fuel(fixed_time, departure_offset, deadline):
+        costs, elapsed, previous = {start: 0.0}, {start: 0.0}, {}
+        queue, closed = [(0.0, 0.0, start)], set()
         while queue:
             if time.monotonic() >= deadline:
-                search_limits.append('Departure-snapshot search reached its 15-second limit.' if fixed_time else 'Single-arrival search reached its 15-second limit.')
-                raise RouteUnavailable('Candidate search time budget reached; assessed passages remain available.')
+                message = 'Departure-snapshot search reached its 15-second limit.' if fixed_time else 'Single-arrival search reached its 15-second limit.'
+                if message not in search_limits:
+                    search_limits.append(message)
+                raise RouteUnavailable(message)
             _, value, node = heapq.heappop(queue)
             if node in closed:
                 continue
             closed.add(node)
             visited.add(node)
-            if objective == 'distance':
-                distance_component.add(node)
             if node == end:
-                path = [end]
-                while path[-1] != start:
-                    path.append(previous[path[-1]])
-                return path[::-1]
+                return reconstruct(previous, node)
             for nxt, edge in neighbors(node):
                 if nxt in closed:
                     continue
-                if objective == 'distance':
-                    weight = edge['distance_nm']
-                    duration = weight / speed_knots
-                else:
-                    segment = estimate(edge, 0 if fixed_time else elapsed[node])
-                    if not math.isfinite(segment['fuel_t']) or not segment.get('navigable', True):
-                        continue
-                    weight = segment['fuel_t'] + segment['uncertainty_allowance_t']
-                    duration = segment['duration_hours']
-                proposed = value + weight
-                if proposed < costs.get(nxt, float('inf')):
-                    costs[nxt], elapsed[nxt], previous[nxt] = proposed, elapsed[node] + duration, node
-                    priority = heuristic(nxt, objective) * (1 if objective == 'distance' else 1.15)
-                    heapq.heappush(queue, (proposed + priority, proposed, nxt))
-        raise RouteUnavailable('No land-clear connection was found at the requested speed. Try a regional port pair or reduce the safety buffer.')
+                segment = estimate(edge, departure_offset + (0 if fixed_time else elapsed[node]))
+                if not math.isfinite(segment['fuel_t']) or not segment.get('navigable', True):
+                    continue
+                proposed = value + segment['fuel_t'] + segment['uncertainty_allowance_t']
+                if proposed < costs.get(nxt, math.inf):
+                    costs[nxt] = proposed
+                    elapsed[nxt] = elapsed[node] + segment['duration_hours']
+                    previous[nxt] = node
+                    heapq.heappush(queue, (proposed + 1.15 * heuristic(nxt), proposed, nxt))
+        raise RouteUnavailable('No feasible lower-fuel candidate found.')
 
-    def reconnect_offshore_endpoints():
-        """Find nearby endpoints sharing actual land-clear graph connectivity.
-
-        River/harbour cells can be water yet isolated at this cartographic scale.
-        The fallback excludes their approach instead of drawing a connector over
-        land or changing coastline constraints. Working nearest-node routes never
-        enter this fallback, so their endpoints and physical comparison stay put.
-        """
-        nonlocal start, end, port_access_method, port_access_limit_km
-        origins = sorted((haversine(a, point), node) for node, point in nodes.items()
-                         if haversine(a, point) <= 150)
-        destinations = sorted((haversine(b, point), node) for node, point in nodes.items()
-                              if haversine(b, point) <= 150)
-        if not origins or not destinations:
-            raise RouteUnavailable('No connected offshore endpoints were found within 150 km of both ports. The excluded harbour approaches exceed this regional model limit.')
-        # Reuse the source component already traversed by a failed distance
-        # search, then inspect only other components near a possible origin.
-        labels = {node: 0 for node in distance_component}
-        next_label = 1
-        for _, candidate in origins:
-            if candidate in labels:
-                continue
-            label = next_label
-            next_label += 1
-            labels[candidate] = label
-            pending = [candidate]
-            while pending:
-                node = pending.pop()
-                for other, _ in neighbors(node):
-                    if other not in labels:
-                        labels[other] = label
-                        pending.append(other)
-        nearest_origins, nearest_destinations = {}, {}
-        for distance, node in origins:
-            nearest_origins.setdefault(labels[node], (distance, node))
-        for distance, node in destinations:
-            if node in labels:
-                nearest_destinations.setdefault(labels[node], (distance, node))
-        common = nearest_origins.keys() & nearest_destinations.keys()
-        candidates = [(nearest_origins[label][0] + nearest_destinations[label][0],
-                       nearest_origins[label][1], nearest_destinations[label][1])
-                      for label in common
-                      if nearest_origins[label][1] != nearest_destinations[label][1]]
-        if not candidates:
-            raise RouteUnavailable('No land-clear sea passage connects offshore points within 150 km of both ports. This grid cannot resolve their harbour or river approaches.')
-        _, start, end = min(candidates)
-        remaining_distance.clear()
-        port_access_method = 'connected_offshore_fallback'
-        port_access_limit_km = 150
-        for port, point, old_node, new_node in ((origin, a, initial_start, start),
-                                               (destination, b, initial_end, end)):
-            approach_km = haversine(point, nodes[new_node])
-            if new_node != old_node or approach_km > 80:
-                name = str(port.get('name') or port.get('id') or 'Selected port')
-                port_access_warnings.append(
-                    f'Sea passage only: {name} harbour/river approach (~{approach_km:.1f} km) is excluded from reported distance, time, fuel and CO2. Both routes use the same connected offshore endpoint; the excluded approach is not a navigationally verified connector.')
-
-    def evaluate(path):
+    def evaluate(path, departure_offset=0):
         elapsed, segments = 0.0, []
         for x, y in zip(path, path[1:]):
             edge = geometry_cache[x, y]
             remaining, traveled = edge['distance_nm'], 0.0
             while remaining > 1e-9:
-                when = forecast_reference + timedelta(hours=elapsed)
+                when = forecast_reference + timedelta(hours=departure_offset + elapsed)
                 fraction = traveled / edge['distance_nm']
                 p, q = edge['start'], edge['end']
                 position = (p[0] + fraction * (q[0] - p[0]), p[1] + fraction * (q[1] - p[1]))
@@ -297,15 +272,96 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
                 'fuel_t': sum(s['fuel_t'] for s in segments),
                 'ranking_cost_t': sum(s['fuel_t'] + s['uncertainty_allowance_t'] for s in segments)}
 
-    if haversine(a, nodes[start]) > 80 or haversine(b, nodes[end]) > 80:
-        reconnect_offshore_endpoints()
-        baseline_path = search('distance')
+    sections = []
+    track_details = []
+    modelled_joins = []
+    if voyage:
+        baseline_path = []
+        grid_nodes = list(nodes)
+        exact = {nodes[n]: n for n in grid_nodes}
+
+        def recorded_node(point):
+            if point not in exact:
+                key = (-1, len(exact))
+                exact[point] = key
+                nodes[key] = point
+            return exact[point]
+
+        def attach_terminal(node):
+            if node[0] >= 0 or node in terminal_links:
+                return
+            point = nodes[node]
+            nearest = sorted((haversine(point, nodes[n]), n) for n in grid_nodes
+                             if abs(point[0]-nodes[n][0]) <= 3*step and abs(point[1]-nodes[n][1]) <= 3*step)
+            for _, neighbor in nearest[:12]:
+                if not land.blocks_cargo_edge(point, nodes[neighbor]):
+                    terminal_links[node].append(neighbor)
+                    terminal_links[neighbor].append(node)
+
+        port_names = {str(p['id']): p['name'] for p in records('ports')}
+        for leg, points in voyage:
+            section = []
+            for point in points:
+                node = recorded_node(point)
+                if not section or section[-1] != node:
+                    section.append(node)
+            for node in (section[0], section[-1]):
+                attach_terminal(node)
+            if baseline_path and baseline_path[-1] != section[0]:
+                left, right = nodes[baseline_path[-1]], nodes[section[0]]
+                geometry_cache[baseline_path[-1],section[0]] = edge_data(left, right)
+                modelled_joins.append([[left[1],left[0]], [right[1],right[0]]])
+            for left, right in zip(section, section[1:]):
+                geometry_cache[left,right] = edge_data(nodes[left], nodes[right])
+            baseline_path.extend(section[1:] if baseline_path and section[0] == baseline_path[-1] else section)
+            sections.append(section)
+            track_details.append({'origin':leg.origin, 'destination':leg.destination, 'mmsi':leg.mmsi,
+                                  'origin_name':port_names.get(leg.origin, leg.origin),
+                                  'destination_name':port_names.get(leg.destination, leg.destination),
+                                  'vessel':leg.fixes[0].name, 'sources':sorted({f.source for f in leg.fixes}),
+                                  'departure':iso(leg.fixes[0].time), 'arrival':iso(leg.fixes[-1].time),
+                                  'position_count':len(points)})
+        start, end = baseline_path[0], baseline_path[-1]
+        same_voyage = all(a.sequence == b.sequence and b.ordinal == a.ordinal+1
+                          for (a,_), (b,_) in zip(voyage, voyage[1:]))
+        source_type = 'direct' if len(voyage)==1 else 'same_ship' if same_voyage else 'combined'
+        label = {'direct':'Recorded direct voyage','same_ship':'Recorded voyage with stops',
+                 'combined':'Combined recorded legs'}[source_type]
+        port_access_method = 'recorded_offshore_positions'
     else:
         try:
-            baseline_path = search('distance')
-        except RouteUnavailable:
-            reconnect_offshore_endpoints()
-            baseline_path = search('distance')
+            start = grid_endpoint(origin, land, nodes, step, terminal_links, (-2, 0))
+            end = grid_endpoint(destination, land, nodes, step, terminal_links, (-2, 1))
+        except PortAccessError as exc:
+            raise RouteUnavailable(str(exc)) from exc
+        if haversine(nodes[start], nodes[end]) < .001:
+            raise RouteUnavailable('These ports share the same modelled sea approach. The grid cannot compare their harbour passage.')
+        if (abs(nodes[start][0] - nodes[end][0]) <= 2.5 * step and
+                abs(nodes[start][1] - nodes[end][1]) <= 2.5 * step and
+                not land.blocks_cargo_edge(nodes[start], nodes[end])):
+            terminal_links[start].append(end)
+            terminal_links[end].append(start)
+        port_access_method = 'coastline_checked_approach'
+        baseline_path = estimate_baseline()
+        sections = [baseline_path]
+        source_type, label = 'estimated', 'Estimated sea route'
+    port_access_warnings = []
+    endpoints = {}
+    for role, port, pin, node in (('origin', origin, a, start), ('destination', destination, b, end)):
+        point = nodes[node]
+        gap = haversine(pin, point)
+        reference = APPROACHES.get(port.get('id')) if not voyage else None
+        endpoint_label = reference[1] if reference else 'Recorded ship position' if voyage else 'Modelled harbour-side water point'
+        endpoints[role] = {'label': endpoint_label, 'coordinates': [point[1], point[0]],
+                           'source_url': reference[2] if reference else None,
+                           'distance_to_port_pin_km': round(gap, 2)}
+        if reference or gap > .1:
+            name = port.get('name') or port.get('id') or 'Port'
+            port_access_warnings.append(f'{name}: both routes use {endpoint_label} ({gap:.1f} km from the port marker in a straight line). The remaining harbour or river passage is excluded from distance, time, fuel and CO2.')
+    passage_start, passage_end = start, end
+    source = {'type': source_type, 'label': label, 'legs': track_details, 'estimated_joins': modelled_joins,
+              'history_days': MAX_AGE.days, 'as_of': iso(cutoff),
+              'required_stops': [leg.destination for leg, _ in voyage[:-1]]}
     timings['baseline_geometry_seconds'] = round(time.perf_counter() - started, 3)
     phase = time.perf_counter()
     if forecast_loader is not None:
@@ -337,6 +393,7 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
         fuel_lower_bound_per_nm = reference_fuel_tpd / 24 / (speed_knots + peak_current_ms * 1.94384449)
         # Shortest remaining *sea* distance is a much stronger lower bound than
         # a straight line across India. Geometry is reused by all fuel searches.
+    if marine and len(sections) == 1:
         sea_remaining[end] = 0.0
         pending = [(0.0, end)]
         while pending:
@@ -358,27 +415,47 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
     # Every candidate, including the conventional baseline, is then evaluated with
     # actual cumulative voyage times and exactly the same physical model.
     phase = time.perf_counter()
+    def through_stops(fixed_time):
+        nonlocal start, end
+        path, elapsed = [], 0.0
+        deadline = time.monotonic() + 15
+        for section in sections:
+            start, end = section[0], section[-1]
+            remaining_distance.clear()
+            if path and path[-1] != start:
+                join = evaluate([path[-1], start], elapsed)
+                if join is None:
+                    return None
+                elapsed += join['duration_hours']
+            try:
+                part = search_fuel(fixed_time, elapsed, deadline)
+            except RouteUnavailable:
+                part = section
+            result = evaluate(part, elapsed)
+            if result is None:
+                return None
+            elapsed += result['duration_hours']
+            path.extend(part[1:] if path and path[-1] == start else part)
+        return path
+
     for fixed_time in ((False, True) if marine or weather else ()):
-        try:
-            candidate = search('fuel', fixed_time=fixed_time)
-        except RouteUnavailable:
-            continue
-        signature = tuple(candidate)
-        if signature not in signatures:
-            signatures.add(signature)
+        candidate = through_stops(fixed_time)
+        if candidate and tuple(candidate) not in signatures:
+            signatures.add(tuple(candidate))
             run = evaluate(candidate)
             if run is not None:
                 runs.append(run)
+    start, end = passage_start, passage_end
+    remaining_distance.clear()
     timings['single_arrival_search_seconds'] = round(time.perf_counter() - phase, 3)
     phase = time.perf_counter()
-    # Preserve the previous candidates while exploring several arrivals at a
-    # node. Later arrivals can encounter different currents or wave conditions.
-    if marine or weather:
+    if (marine or weather) and len(sections) == 1:
         additional, search_stats = arrival_candidates(start, end, neighbors, estimate,
             max_hours=max(baseline_run['duration_hours'] * 1.5, baseline_run['duration_hours'] + 8), heuristic=heuristic)
     else:
         additional, search_stats = [], {'expanded_labels': 0, 'limit_reached': False,
-            'reason': 'No environmental samples; no forecast-based route benefit can be established.'}
+            'reason': 'Single-arrival alternatives preserve intermediate stops.' if len(sections)>1
+                      else 'No environmental samples; no forecast-based route benefit can be established.'}
     for candidate in additional:
         signature = tuple(candidate)
         if signature not in signatures:
@@ -484,6 +561,9 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
                 'voyage_conditions': [{k: s.get(k) for k in ('forecast_at', 'distance_nm', 'duration_hours', 'current_knots', 'current_speed_ms', 'wave_height', 'wave_period', 'wind_speed_ms', 'fuel_t', 'forecast_status', 'wind_forecast_status', 'position', 'end_position', *ENVIRONMENT_FLAGS)} for s in segments]}
 
     baseline, optimized = summarize(baseline_run), summarize(optimized_run)
+    baseline['route_source'] = source
+    if baseline_run['path'] == optimized_run['path']:
+        optimized['route_source'] = source
     fuel_saved = max(0, baseline_run['fuel_t'] - optimized_run['fuel_t'])
     savings = {'fuel_t': round(fuel_saved, 3),
                'fuel_pct': round(100 * fuel_saved / max(baseline_run['fuel_t'], .0001), 2),
@@ -497,6 +577,13 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
     evidence_status = 'SUPPORTED' if complete_comparison else 'LIMITED' if any_coverage else 'INSUFFICIENT'
     evidence_notes = ['Fuel and windage parameters are illustrative and require vessel-specific calibration; these are model estimates, not measured voyage savings.',
                       f'Coverage means valid model fields were available within the {field.max_distance_km:g} km sampling radius; it does not establish forecast accuracy or local navigational safety.']
+    baseline_note = (f'{label}. No qualifying recorded itinerary was found. The full baseline is estimated using a land-clear minimum-distance search (Dijkstra).'
+                     if not voyage else f'{label}. Ship positions determine the baseline. Both passages visit the same stops in order; time and fuel at berth are excluded.')
+    if modelled_joins:
+        baseline_note += ' Short connections between recorded endpoints at intermediate ports are estimated on both passages.'
+    evidence_notes.append(baseline_note)
+    if near_crossing:
+        evidence_notes.append(palk_passage.PASSAGE_NOTE)
     if forecast_metadata.get('note'):
         evidence_notes.append(forecast_metadata['note'])
     if repair['note']:
@@ -520,11 +607,14 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
         evidence_notes.append('The baseline route was retained because no lower-fuel alternative qualified with complete forecasts on both passages.' if not complete_comparison or repair['remaining_incomplete_candidates'] else 'The assessed alternative routes did not improve on the baseline route under these conditions; zero saving is valid.')
     horizon = min((s['coverage_end'] for r in (baseline_run, optimized_run) for s in r['segments'] if s.get('coverage_end')), default=None)
     return {'baseline': baseline, 'optimized': optimized, 'savings': savings,
+            'passage_restrictions': {'palk_through_passage_excluded': True,
+                                     'palk_region_in_graph': near_crossing,
+                                     'sources': [palk_passage.PORT_SOURCE, palk_passage.SHIPPING_SOURCE]},
             'fuel_model': {'reference_burn_tpd': reference_fuel_tpd, 'reference_speed_knots': speed_knots,
                            'vessel_calibrated': False, 'wind': WIND_MODEL_ASSUMPTIONS},
             'forecast_reference_time': iso(forecast_reference), 'origin': origin, 'destination': destination,
             'candidates': [{'coordinates': [[nodes[n][1], nodes[n][0]] for n in r['path']],
-                            'objective': 'shortest distance' if r is baseline_run else 'time-aware estimated fuel',
+                            'objective': label if r is baseline_run else 'time-aware estimated fuel',
                             'has_complete_forecasts': complete_forecasts(r),
                             'fuel_t': round(r['fuel_t'], 3)} for r in runs],
             'optimization': {'method': 'Bounded multi-arrival search plus single-arrival and departure-snapshot alternatives; all candidates evaluated along actual voyage times.',
@@ -548,17 +638,17 @@ def optimize_route(origin, destination, marine, speed_knots=12, reference_fuel_t
                               'maximum_interpolation_radius_km': field.max_distance_km},
             'uncertainty': {'status': 'UNQUANTIFIED', 'validated_with_ship_records': False,
                             'message': 'Forecast and fuel prediction errors have not been measured for this passage. Estimated savings are not guaranteed.'},
-            'graph': {'water_nodes': len(nodes), 'evaluated_nodes': len(visited),
+            'graph': {'water_nodes': len(nodes), 'evaluated_nodes': len(visited | distance_component),
                       'evaluated_edges': len(geometry_cache), 'land_rejected_edges': len(rejected), 'grid_degrees': step},
             'port_access': {'origin_offshore_distance_km': round(haversine(a, nodes[start]), 2),
                             'destination_offshore_distance_km': round(haversine(b, nodes[end]), 2),
-                            'method': port_access_method, 'maximum_offshore_distance_km': port_access_limit_km,
+                            'version': 1, 'method': port_access_method, **endpoints,
                             'harbour_approaches_included': False, 'warnings': port_access_warnings},
             'explanation': f"At the same {speed_knots:g} kt cruise speed and departure time, the optimal route estimates {savings['fuel_pct']:.2f}% ({savings['fuel_t']:.3f} t) less fuel than the baseline route. Both passages use current, wave and wind forecasts at expected segment entry times. Arrival changes by {savings['eta_minutes']:+.1f} minutes. {evidence_notes[0]}",
             'assumptions': ['Fuel-efficiency decision support; not a certified navigational route.',
-                'Baseline route means the shortest land-clear sea path used for comparison. Optimal route means the selected best assessed eligible candidate under the disclosed fuel and forecast-coverage ranking; it is not a proven global optimum.',
+                baseline_note,
                 f'Operator reference burn is {reference_fuel_tpd:g} t/day at the same requested {speed_knots:g} kt speed through water on both routes. No speed reduction or optimized-only fuel discount is applied.',
-                f'Port coordinates are snapped to offshore grid nodes; harbour approaches are excluded. Generalized land buffer is approximately {safety_buffer_km:g} km. Bathymetry, charted hazards, traffic rules and legal restrictions are not validated.',
+                f'Comparison endpoints use the {port_access_method} method; unresolved harbour approaches are excluded. Generalized land buffer is approximately {safety_buffer_km:g} km. Bathymetry, charted hazards, traffic rules and legal restrictions are not validated.',
                 f'Current vectors, waves and wind are spatially interpolated from nearby valid model forecasts within {field.max_distance_km:g} km, at cumulative voyage times. Final evaluation splits segments at hourly selection and expiry boundaries; conditions are constant within each evaluated subsegment.',
                 'Expired forecasts and missing fields are never substituted with stale conditions. Missing effects are not applied to reported fuel. A disclosed uncertainty allowance discourages poorly covered candidates during search; it is not consumed fuel.',
                 'Wave resistance and generic windage are illustrative physical approximations, not a vessel-calibrated performance model. CO2 uses the default HFO conversion factor 3.114 t/t.',

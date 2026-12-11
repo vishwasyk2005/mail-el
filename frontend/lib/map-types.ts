@@ -22,9 +22,12 @@ export interface MapPort extends MapPosition {
 }
 
 export interface MapRoute {
-  baseline?: { coordinates: MapCoordinate[] };
+  port_access?: {origin: MapApproach; destination: MapApproach};
+  baseline?: { coordinates: MapCoordinate[]; route_source?: { label: string; type: string; estimated_joins: MapCoordinate[][] } };
   optimized?: { coordinates: MapCoordinate[] };
 }
+
+interface MapApproach { coordinates: MapCoordinate; label: string }
 
 /** Velocities must be metres/second; directions point TOWARD clockwise from north. */
 export interface MapMarineSample extends MapPosition {
@@ -70,6 +73,7 @@ export interface OceanMapProps {
   onCameraChange?: (camera: MapFocus) => void;
   focus?: MapFocus | null;
   layers?: Partial<MapLayers>;
+  onVesselVisibilityChange?: (visible: boolean) => void;
   geography?: MapGeography | null;
   worldGeography?: MapGeography | null;
   boundaries?: MapGeography | null;

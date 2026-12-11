@@ -13,6 +13,7 @@ from backend.services import storage
 from backend.services.data_catalog import records,catalog,vessels as historical_vessels,read_json
 from backend.services.geospatial import haversine
 from backend.services.route_optimizer import optimize_route,RouteUnavailable
+from backend.services.palk_passage import saved_crossing
 from backend.services.route_requests import RouteRequests,RouteBusy
 from backend.services.route_forecasts import RouteForecasts
 from backend.services.websocket_manager import manager
@@ -217,6 +218,8 @@ def missions_endpoint(limit:int=Query(30,ge=1,le=100),offset:int=Query(0,ge=0),t
 def mission_endpoint(identifier:str):
     result=storage.mission_by_id(identifier)
     if result is None:raise HTTPException(404,'Mission not found.')
+    if saved_crossing(result):
+        result['passage_recalculation_reason'] = "This saved route crossed the shallow passage at Pamban or Adam's Bridge. Recalculate it before using its distance or fuel estimate."
     if isinstance(result.get('trace'), list):
         result['trace'] = [entry for entry in result['trace'] if entry.get('agent') in STATE]
     if isinstance(result.get('execution_scope'), list):

@@ -7,6 +7,7 @@ from shapely.geometry import shape, Point, LineString
 from shapely.ops import unary_union
 from shapely.prepared import prep
 from backend.config import PROCESSED
+from backend.services.palk_passage import crosses_shoals
 
 EARTH_KM=6371.0088
 
@@ -31,14 +32,20 @@ def project(latitude,longitude,distance_km,heading):
 
 class LandMask:
     def __init__(self,geometry,buffer_km=0):
+        self.coastline = geometry
+        self.raw_land = prep(geometry)
         self.geometry=geometry.buffer(buffer_km/111) if buffer_km else geometry
         self.prepared=prep(self.geometry)
+    def crosses_shore(self, a, b):
+        return self.raw_land.intersects(LineString([(a[1], a[0]), (b[1], b[0])]))
     @lru_cache(maxsize=64000)
     def is_land(self,lat,lon):
         return self.prepared.intersects(Point(lon,lat))
     @lru_cache(maxsize=80000)
     def intersects(self,a,b):
         return self.prepared.intersects(LineString([(a[1],a[0]),(b[1],b[0])]))
+    def blocks_cargo_edge(self, a, b):
+        return self.intersects(a, b) or crosses_shoals(a, b)
 
 @lru_cache(maxsize=8)
 def _load_land(path,modified,buffer_km):

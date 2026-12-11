@@ -135,9 +135,12 @@ function MapIcon({ kind }: { kind: "plus" | "minus" | "reset" | "globe" | "compa
 const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
   googleMapsKey, vessels = EMPTY, ports = EMPTY, route, marine = EMPTY,
   selectedVesselId, onVesselSelect,
+  onVesselVisibilityChange,
   onPortSelect, onCameraChange, focus, layers: layerOverrides, geography, worldGeography, boundaries, protectedAreas, controlInsets, className = "", hideLegend = false, cinematicIntro = true,
 }, ref) {
   const uid = useId().replace(/:/g, "");
+  const approaches = useMemo(() => route?.port_access
+    ? [route.port_access.origin, route.port_access.destination] : [], [route]);
   const rootRef = useRef<HTMLDivElement>(null);
   const googleContainer = useRef<HTMLDivElement>(null);
   const threeContainer = useRef<HTMLDivElement>(null);
@@ -538,17 +541,24 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
       };
       if (layers.vessels) validVessels.slice(0, 160).forEach(v => addMarker(v, `${v.name} · ${v.provenance || "SOURCE NOT SPECIFIED"}`, () => onVesselSelect?.(v)));
       if (layers.ports) validPorts.slice(0, 80).forEach(p => addMarker(p, p.name, () => onPortSelect?.(p)));
+      if (layers.routes) approaches.forEach(({coordinates: [longitude, latitude], label}) =>
+        addMarker({longitude, latitude}, label));
     }
     if (library.Polyline3DElement && layers.routes) {
       ([route?.baseline, route?.optimized] as const).forEach((item, index) => {
         if (!item?.coordinates.length) return;
-        const polyline = new library.Polyline3DElement!({ strokeColor: index ? "#56ddc0" : "#a0aeb9", strokeWidth: index ? 5 : 3, altitudeMode: "CLAMP_TO_GROUND" });
+        const polyline = new library.Polyline3DElement!({ strokeColor: index ? "#56ddc0" : route?.baseline?.route_source?.type === "estimated" ? "#e5ad62" : "#a0aeb9", strokeWidth: index ? 5 : 3, altitudeMode: "CLAMP_TO_GROUND" });
         polyline.coordinates = item.coordinates.map(([lng, lat]) => ({ lat, lng }));
         map.append(polyline); elements.push(polyline);
+        if (!index) for (const join of route?.baseline?.route_source?.estimated_joins || []) {
+          const line = new library.Polyline3DElement!({ strokeColor: "#e5ad62", strokeWidth: 5, altitudeMode: "CLAMP_TO_GROUND" });
+          line.coordinates = join.map(([lng, lat]) => ({ lat, lng }));
+          map.append(line); elements.push(line);
+        }
       });
     }
     return () => elements.forEach(element => element.remove());
-  }, [engine, validVessels, validPorts, route, layers.vessels, layers.ports, layers.routes, onVesselSelect, onPortSelect]);
+  }, [engine, validVessels, validPorts, route, approaches, layers.vessels, layers.ports, layers.routes, onVesselSelect, onPortSelect]);
 
   const zoomBy = useCallback((delta: number) => {
     setFollowing(null);
@@ -673,7 +683,8 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
       })}</g>}
 
       {layers.routes && route && <g className="ocean-routes">
-        {route.baseline && <path d={pathFromCoordinates(route.baseline.coordinates)} fill="none" stroke="#9baaba" strokeWidth="1.6" strokeDasharray="5 7" opacity="0.65"><title>Baseline route · computed</title></path>}
+        {route.baseline && <path d={pathFromCoordinates(route.baseline.coordinates)} fill="none" stroke={route.baseline.route_source?.type==="estimated"?"#e5ad62":"#9baaba"} strokeWidth="1.6" strokeDasharray="5 7" opacity="0.65"><title>{route.baseline.route_source?.label || 'Earlier modelled sea route'}</title></path>}
+        {route.baseline?.route_source?.estimated_joins?.map((join,i)=><path key={i} d={pathFromCoordinates(join)} fill="none" stroke="#e5ad62" strokeWidth="3"><title>Estimated port connection</title></path>)}
         {route.optimized && <>
           <path d={pathFromCoordinates(route.optimized.coordinates)} fill="none" stroke="#4fdbbc" strokeWidth="13" opacity="0.1" />
           <path d={pathFromCoordinates(route.optimized.coordinates)} fill="none" stroke="#63e2bf" strokeWidth="2.5" pathLength="1" className="ocean-route-draw"><title>Optimal route · computed</title></path>
@@ -681,6 +692,14 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
         </>}
       </g>}
 
+      {layers.routes && approaches.map(({coordinates: [lon, lat], label}, i) => {
+        const p = project(lat, lon);
+        return inView(p) && <g key={i} transform={`translate(${p.x},${p.y})`} role="img" aria-label={label}>
+          <title>{`${i === 0 ? 'Departure' : 'Arrival'} · ${label}`}</title>
+          <circle r="6" fill="none" stroke="#68e3c2" strokeWidth="2"/>
+          {camera.zoom >= 9 && <text x="9" y="-9" fill="#a4f6df" fontSize="11">{label}</text>}
+        </g>;
+      })}
       {layers.ports && validPorts.map(port => {
         const p = project(port.latitude, port.longitude);
         if (!inView(p, 20)) return null;
@@ -747,14 +766,21 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
 
     {showLayerMenu && <div className="ocean-layer-menu">
       <strong>Chart layers</strong>
-      {(["vessels", "ports", "currents", "boundaries", "routes", "grid"] as const).map(layer => <label key={layer}><span>{layer === "currents" ? "Forecast current vectors" : layer === "boundaries" ? `Marine boundaries (${boundaryPaths.length})` : layer[0].toUpperCase() + layer.slice(1)}</span><input type="checkbox" checked={layers[layer]} disabled={layerOverrides?.[layer] !== undefined} onChange={event => setInternalLayers(current => ({ ...current, [layer]: event.target.checked }))} /></label>)}
+      {(["vessels", "ports", "currents", "boundaries", "routes", "grid"] as const).map(layer => {
+        const onChange = layer === "vessels" ? onVesselVisibilityChange : undefined;
+        return <label key={layer}><span>{layer === "currents" ? "Forecast current vectors" : layer === "boundaries" ? `Marine boundaries (${boundaryPaths.length})` : layer[0].toUpperCase() + layer.slice(1)}</span><input type="checkbox" checked={layers[layer]} disabled={layerOverrides?.[layer] !== undefined && !onChange} onChange={event => {
+          const visible = event.target.checked;
+          if (onChange) onChange(visible);
+          else setInternalLayers(current => ({ ...current, [layer]: visible }));
+        }} /></label>;
+      })}
       <p>Current arrows show model forecast direction and speed at sampled locations. Boundaries: Marine Regions / VLIZ, real cached geometry. {protectedPath ? "Protected-area geometry loaded." : "Protected-area geometry not loaded."}</p>
     </div>}
 
     {following && <button className="ocean-following" onClick={() => setFollowing(null)}><i /> Following {validVessels.find(v => v.id === following)?.name || following}<span>×</span></button>}
 
     {!hideLegend && <div className="ocean-legend">
-      <span><i style={{ background: MAP_COLORS.teal }} />Vessel</span><span><i style={{ background: MAP_COLORS.blue }} />Fishing</span>
+      {layers.vessels && <><span><i style={{ background: MAP_COLORS.teal }} />Vessel</span><span><i style={{ background: MAP_COLORS.blue }} />Fishing</span></>}
       {!!validMarine.length && <span className="ocean-forecast-label">MODEL FORECAST · CURRENTS</span>}
     </div>}
 

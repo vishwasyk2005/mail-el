@@ -8,6 +8,8 @@ from backend.services.storage import record_ais,now
 from backend.services.ais_time import parse_time
 
 logger=logging.getLogger(__name__)
+# Include the Andaman and Nicobar ports as well as the mainland coast.
+INDIAN_PORT_BOUNDS = [[[5, 60], [26, 95]]]
 
 def normalize_position(message):
     report=message.get('Message',{}).get('PositionReport')
@@ -49,7 +51,7 @@ class AISStreamProvider:
             try:
                 self.state.update(status='CONNECTING',detail='Connecting to AISStream regional feed.')
                 async with websockets.connect('wss://stream.aisstream.io/v0/stream',open_timeout=15,ping_interval=20,ping_timeout=20) as socket:
-                    await socket.send(json.dumps({'APIKey':self.key,'BoundingBoxes':[[[5,60],[26,90]]],'FilterMessageTypes':['PositionReport']}))
+                    await socket.send(json.dumps({'APIKey':self.key,'BoundingBoxes':INDIAN_PORT_BOUNDS,'FilterMessageTypes':['PositionReport']}))
                     self.state.update(status='CONNECTED · WAITING',detail='Socket connected; no received positions yet.')
                     while True:
                         try:

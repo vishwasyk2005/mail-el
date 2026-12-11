@@ -171,12 +171,11 @@ def test_exact_half_hour_boundary_uses_new_hour_for_following_sailing(land):
         assert sum(s['duration_hours'] for s in before) == pytest.approx(.5, abs=1e-8)
 
 
-def test_distinct_close_ports_snapped_to_same_grid_node_are_rejected(land):
-    # The ports are 3.3km apart (above the minimum input distance), but the 0.1deg
-    # grid snaps both to the same node. Reporting a zero-distance voyage is invalid.
+def test_close_ports_use_the_actual_land_clear_distance(land):
     destination = {**DESTINATION, 'longitude': .03}
-    with pytest.raises(RouteUnavailable, match='same offshore'):
-        optimize_route(ORIGIN, destination, [], land=land, planned_at=DEPARTURE)
+    route = optimize_route(ORIGIN, destination, [], land=land, planned_at=DEPARTURE)
+    assert route['baseline']['distance_nm'] == pytest.approx(1.80, abs=.02)
+    assert route['baseline']['coordinates'][-1] == pytest.approx([.03, 0])
 
 
 def test_one_dense_forecast_snapshot_is_used_for_every_assessed_route(land):

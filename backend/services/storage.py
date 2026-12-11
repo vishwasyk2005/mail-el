@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from contextlib import contextmanager
 from backend.config import SQLITE_PATH
 from backend.services.route_evidence import route_comparison_complete
+from backend.services.palk_passage import saved_crossing
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -95,7 +96,9 @@ def impact_summary():
             json_extract(payload,'$.destination.id') destination,
             json_extract(payload,'$.savings.fuel_t') fuel,
             json_extract(payload,'$.savings.co2_t') co2,
-            json_type(payload,'$.evidence.complete_comparison') coverage_flag_type
+            json_type(payload,'$.evidence.complete_comparison') coverage_flag_type,
+            json_extract(payload,'$.port_access.version') access_version,
+            json_type(payload,'$.passage_restrictions.palk_through_passage_excluded') palk_checked
             FROM missions WHERE type='route' ORDER BY timestamp DESC,rowid DESC''').fetchall()
         routes={};excluded_routes=0
         for row in rows:
@@ -105,6 +108,17 @@ def impact_summary():
                 # Reserve the newest run before checking support. A newer incomplete
                 # calculation must never revive savings from an older complete run.
                 routes[key]=(0,0)
+                if row['access_version'] != 1:
+                    excluded_routes += 1
+                    continue
+                if row['palk_checked'] != 'true':
+                    paths = db.execute("""SELECT json_extract(payload,'$.baseline.coordinates'),
+                        json_extract(payload,'$.optimized.coordinates') FROM missions WHERE id=?""",
+                        (row['id'],)).fetchone()
+                    if saved_crossing({k: {'coordinates': json.loads(coords or '[]')}
+                                       for k, coords in zip(('baseline', 'optimized'), paths)}):
+                        excluded_routes += 1
+                        continue
                 if row['coverage_flag_type'] is not None:
                     support={'evidence':{'complete_comparison':row['coverage_flag_type']=='true'}}
                 else:

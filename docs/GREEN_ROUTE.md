@@ -1,6 +1,25 @@
 # Green Route: problem, method and evidence
 
-The goal is to find useful fuel-saving passages by accounting for the moving ocean. This prototype compares a shortest sea route with ocean-aware candidates at the **same cruise speed and departure time**. Every reported fuel difference comes from the same model applied to each actual candidate voyage.
+The goal is to find useful fuel-saving passages by accounting for the moving ocean. This prototype compares a recorded or estimated baseline with ocean-aware candidates at the **same cruise speed and departure time**. Every reported fuel difference comes from the same model applied to each actual candidate voyage.
+
+## Baseline selection and ship positions
+
+Green Route first looks for one ship that sailed directly between the requested ports. It next looks for consecutive legs of one ship's voyage, then for connected legs with the same recorded vessel class. Shorter chains take precedence within each tier, and newer observations are considered first. Direction matters. Source selection happens before fuel evaluation. Every candidate visits the same intermediate endpoints in order. Both passages exclude time and fuel at berth. A combined itinerary represents a planning comparison for one modelled ship.
+
+The engine reads local AISStream recordings and historical position CSVs from the two provider folders below. It checks up to 180 days of observations available by the earlier of planning time and departure. It infers a port visit from at least ten minutes at up to one knot within six km of the nearest catalogued port. A gap over an hour or an implausible jump breaks the track. Coastal land checks can exclude unresolved harbour approaches or disqualify a track. The resulting sea path connects sampled positions. The receipt of positions alone does not establish navigational safety, actual fuel use, or an exact berth call.
+
+* **VesselFinder**: place a licensed historical positions CSV in `data/raw/vesselfinder/`. Supported headers are `MMSI,TIMESTAMP,LATITUDE,LONGITUDE,SPEED,TYPE,NAME` (case-insensitive). Timestamp is UTC, coordinates are decimal degrees and speed is knots. Include slow positions at both ports. TYPE and NAME are optional for single-vessel routes. [Historical position exports](https://www.vesselfinder.com/historical-ais-data)
+* **MyShipTracking**: set `MYSHIPTRACKING_API_KEY` in the local environment to fetch a historical track. The following example requests positions covering TCI Arjun's recorded Chennai and Port Blair calls in November 2026. The provider charges credits for requests and provides terrestrial coverage. The downloader writes the received positions to `data/raw/myshiptracking/` and the planner checks them at the next calculation. [Actual port calls](https://www.myshiptracking.com/vessels/tci-arjun-mmsi-419000938-imo-) · [Track API and coverage](https://api.myshiptracking.com/docs/vessel-historical-track-api)
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.fetch_voyage_track 419000938 2026-11-25T15:00:00Z 2026-11-29T09:00:00Z --name "TCI Arjun" --vessel-type cargo
+```
+
+If the available positions cannot support a complete itinerary, the planner estimates the whole baseline with a minimum-distance Dijkstra search on the coastline-filtered grid. The map and report identify its source. Short modelled joins between recorded legs are also marked. The previously published 7.65% comparison used the original grid baseline.
+
+### Cargo routes between India and Sri Lanka
+
+For an ocean-going cargo voyage from Mangaluru to Port Blair, the regional planner routes around the southern coast of Sri Lanka. Pamban Pass and the shoals of Adam's Bridge do not provide a deep-water passage into Palk Bay. The baseline, fuel-optimised candidates and recorded legs all exclude this crossing. Saved comparisons that used the shortcut require recalculation. The exclusion models one documented obstacle. Depth and under-keel clearance elsewhere still require nautical charts and ship-specific checks. [Tamil Nadu Maritime Board, Pamban Port](https://tnmaritime.tn.gov.in/en/ports/government-port/pamban-port/details/) · [Sethusamudram Corporation annual report 2024–25](https://shipmin.gov.in/sites/default/files/Annual%20Report%20SCL%20english.pdf#page=4)
 
 ## November 13 implementation update
 
@@ -36,7 +55,7 @@ Live integration checks on November 13: Mangaluru–Kochi completed through the 
 | The ocean is moving, with changing currents | Vector currents, including transverse current needed for course keeping, enter the segment speed-over-ground calculation. |
 | Waves push against ships | Wave height and relative direction enter the illustrative resistance model. |
 | Wind affects voyages | Actual 10 m forecast wind and apparent wind enter an explicit added-resistance calculation. Default windage is illustrative, not calibrated. |
-| Static planning can waste fuel | Compare a shortest land-clear route with forecast-aware candidates under identical inputs. Do not claim that all commercial shipping ignores weather; the prototype baseline is an experimental comparator, not an observed conventional voyage. |
+| Static planning can waste fuel | Compare a recorded or clearly labelled modelled baseline with forecast-aware candidates under identical inputs. The baseline source displayed for each comparison identifies how the path was obtained. |
 | Fuel waste causes CO2 | Compute modelled fuel difference and multiply by the declared HFO factor, 3.114 t CO2/t fuel. No measured voyage reduction is claimed. |
 | 90% of international goods move by sea | Use UNCTAD's supported wording: **over 80% by volume**. Definitions and year matter. |
 | 95% of India's trade by volume is maritime | Supported by India's Ministry of Ports, Shipping and Waterways. |
@@ -96,7 +115,9 @@ The refresh fetches genuine public model data and preserves the previous caches 
 
 ## Route availability and request handling
 
-Some inland/river ports have water cells isolated by the generalized coastline grid. Normal connected endpoints within 80 km are retained. If that nearest-node passage is disconnected, the engine can choose a pair of genuinely connected offshore nodes within a bounded 150 km of each port. It never draws a connector across land. The response's `port_access` metadata and evidence notes identify the excluded approach; its distance, time, fuel and CO2 are outside both comparison totals. For Mangaluru to Kolkata this can exclude approximately 95.5 km of the Kolkata river/harbour approach, so the result is an offshore sea-passage estimate, not a complete harbour-to-harbour voyage. Unsupported geometry outside this bound still returns a specific explanation.
+Green Route checks which side of the coastline serves each port at both ends of the voyage. Where the model can resolve the harbour, it follows nearby connected water from the port marker to the buffered offshore grid. A small inland catalogue offset is allowed only at an unambiguous shore. Every plotted segment clears the buffered coastline. Recorded ship positions must also pass a coastal-access check at every port call, including intermediate stops.
+
+For Port Blair the estimated passage uses [N8 outer anchorage east of Ross Island](https://indiacode.ecourtsindia.com/doc/e2567666-2785-44d2-90d3-45eea2a0317c.pdf). For Kolkata the sea-passage reference is the [Eastern Channel Light Vessel at Sandheads](https://smportkolkata.shipping.gov.in/smpk/wp-content/uploads/2026/04/KOLKATA-June-2026-2.pdf). The inner harbour or river passage is excluded from both routes' totals. The website marks and names each endpoint. If the model cannot identify a connected harbour-side approach, it explains the limitation. Savings and distances in example runs generated before this check require recalculation.
 
 Long regional searches can exceed the website's former 30-second rewrite cutoff. The local proxy now allows 180 seconds and the browser's route request allows 150 seconds. Identical in-flight retries share one calculation and one saved mission; a different concurrent route receives a clear busy response with a retry interval, rather than starting additional competing CPU work. Completed missions are not silently reused. Validation, unsupported-port, timeout and connection failures have distinct messages.
 

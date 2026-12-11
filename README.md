@@ -76,7 +76,7 @@ flowchart TD
 ## 🚀 Green Route
 
 - **Problem**: Routes planned without adequate environmental information can miss opportunities to reduce fuel and CO2. Shipping carried about 2.89% of global anthropogenic CO2 emissions in 2018 ([Fourth IMO GHG Study](https://www.imo.org/en/ourwork/environment/pages/fourth-imo-greenhouse-gas-study-2020.aspx)); this is a dated global estimate, not project-measured impact.
-- **Comparison**: The shortest land-clear sea route and ocean-aware candidates use the same departure, cruise speed and operator reference burn. Both are evaluated against forecasts at cumulative voyage times. Slower speed and optimized-only fuel discounts are excluded.
+- **Comparison**: The baseline (direct AIS voyage, same ship with stops, comparable recorded legs, or a labelled Dijkstra estimate) and ocean-aware candidates use the same departure, cruise speed and operator reference burn. Both are evaluated against forecasts at cumulative voyage times. Slower speed and optimized-only fuel discounts are excluded.
 - **Environment**: Valid nearby current vectors, wave conditions and 10 m wind forecasts use a 100 km limit with route-area downloads (300 km for declared regional fallback). The planner requests additional forecasts at uncovered candidate positions and re-evaluates every retained path with the expanded snapshot. Evaluation splits at hourly forecast-selection and expiry boundaries. Positive savings require complete current/wave/wind inputs on both compared passages; missing conditions remain unknown.
 - **Physics**: Along- and cross-current course keeping, illustrative wave resistance and apparent-wind added resistance. The default windage profile needs vessel calibration. Emissions use a declared HFO conversion factor.
 - **Evidence**: Fuel/CO2 estimates, arrival trade-off, per-effect fuel breakdown, forecast coverage, candidate count and limitations are returned and saved. Small or zero savings are valid. A bounded candidate search is not a certified global optimum or navigational route; bathymetry/traffic/legal avoidance are not enforced.
@@ -90,7 +90,7 @@ SamudraRakshak AI strictly rejects fabricated data. Every displayed ship, coordi
 | :--- | :--- | :--- | :--- |
 | **Vessel Fleet & Events** | Global Fishing Watch (GFW) | **5,165 Vessels** | Real fishing, encounter, loitering, and gap events |
 | **Vessel Registry** | Global Fishing Watch | **12,287 Identities** | Flag state, ship dimensions, gear types |
-| **Historical AIS** | NOAA Marine Cadastre | **6,000+ Track Points** | Verification baseline & multi-day trajectories |
+| **Historical AIS** | NOAA Marine Cadastre | **6,000+ Track Points** | Historical vessel context in US waters |
 | **Marine Weather & Currents**| Open-Meteo & Copernicus | **Hourly Forecasts** | Wave heights, surface wind, ocean currents |
 | **Territorial Boundaries** | Marine Regions (Flanders) | **GeoJSON Features** | Sovereign EEZ and 12-nautical-mile territorial waters |
 | **Marine Protected Areas** | Protected Planet (UNEP-WCMC)| **GeoJSON Polygons** | Sensitive ecological conservation areas |

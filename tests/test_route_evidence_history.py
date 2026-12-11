@@ -16,7 +16,7 @@ def legacy_route(identifier='legacy', *, complete=True, fuel=8.766, reverse=Fals
             'voyage_conditions': [covered]}
     mission = {'id': identifier, 'type': 'route', 'origin': {'id': 'b' if reverse else 'a', 'name': 'Origin'},
                'destination': {'id': 'a' if reverse else 'b', 'name': 'Destination'},
-               'baseline': deepcopy(path), 'optimized': deepcopy(path),
+               'port_access': {'version': 1}, 'baseline': deepcopy(path), 'optimized': deepcopy(path),
                'savings': {'fuel_t': fuel, 'co2_t': fuel * 3.114},
                'evidence': {'status': 'SUPPORTED', 'label': 'Forecast-supported estimate'},
                'explanation': 'The optimal route saves 8.28% fuel in this saved calculation.'}
@@ -115,3 +115,21 @@ def test_explicit_false_or_invalid_new_flags_cannot_be_overridden_by_legacy_labe
     mission = legacy_route()
     mission['evidence']['complete_comparison'] = flag
     assert not route_comparison_complete(mission)
+
+def test_earlier_geometry_is_excluded_even_with_complete_forecasts(isolated_store):
+    mission = legacy_route()
+    del mission['port_access']
+    storage.save_mission(mission)
+    assert storage.impact_summary()['fuel_saved_t'] == 0
+    report = render_report(mission)
+    assert 'harbour-side coastline check' in report
+    assert 'aria-label="Computed mission geometry"' not in report
+
+
+@pytest.mark.parametrize('path', ['baseline', 'optimized'])
+def test_old_palk_shortcut_excluded_even_with_checked_ports_and_forecasts(isolated_store, path):
+    mission = legacy_route()
+    mission[path]['coordinates'] = [[79.4, 9.07], [79.60, 9.26]]
+    storage.save_mission(mission)
+    assert storage.impact_summary()['fuel_saved_t'] == 0
+    assert 'crossed the shallow passage' in render_report(mission)

@@ -48,7 +48,7 @@ def test_repeated_missions_do_not_inflate_scenario_impact(offline_client,monkeyp
     # Multiple saves may share a clock tick; insertion order must break ties.
     monkeypatch.setattr(storage,'now',lambda:'2026-01-01T00:00:00Z')
     for index,fuel in enumerate((3,2)):
-        storage.save_mission({'id':f'route-test-{index}','type':'route','origin':{'id':'a','name':'A'},'destination':{'id':'b','name':'B'},'savings':{'fuel_t':fuel,'co2_t':fuel*3.114},'evidence':{'complete_comparison':True}})
+        storage.save_mission({'id':f'route-test-{index}','type':'route','origin':{'id':'a','name':'A'},'destination':{'id':'b','name':'B'},'port_access':{'version':1},'savings':{'fuel_t':fuel,'co2_t':fuel*3.114},'evidence':{'complete_comparison':True}})
         storage.save_mission({'id':f'investigation-test-{index}','type':'investigation','vessel':{'id':'same-vessel','name':'A'}})
     totals=storage.impact_summary()
     assert totals['unique_route_scenarios']==1 and totals['fuel_saved_t']==2
