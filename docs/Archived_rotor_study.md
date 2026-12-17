@@ -1,0 +1,18 @@
+# Historical equipment experiment
+
+This separate offline experiment is excluded from Fleet Impact.
+
+## What would rotor sails add at 12 knots?
+
+The [equipment study](../backend/services/fleet_wind.py) separately replays both existing paths with one or two hypothetical rotor sails on the reference container ship. It preserves the speed through water, departure, route geometry, generator consumption and arrival calculation. The published port calls give no evidence of actual rotor installations.
+
+1. Use each segment's ground speed, heading and interpolated 10 m wind to calculate the apparent wind. Retain the original engine demand from the wave, current and wind model. The controller compares leaving the cylinders stopped with spinning one or both. It chooses the lowest net fuel burn at each step. Adverse drag still counts.
+2. Apply the model in [Traut et al., section 2.1.1.1 and figure 6](https://research.manchester.ac.uk/files/29637590/POST-PEER-REVIEW-PUBLISHERS.PDF#page=3). Each 35 m × 5 m rotor has an area of 175 m². Air density is 1.2 kg/m³, spin ratio 3.5, lift coefficient 12.5, drag and moment coefficients 0.2 each. Limit the combined lift and drag of a spinning rotor to 220 kN and cap its motor demand at the same apparent wind speed. Use drag alone when stopped. Repeat with a lift coefficient of 8.75 to show sensitivity. These cases do not define a statistical confidence interval.
+3. Multiply thrust along the course by through-water speed in m/s and divide by the project's assumed propulsive efficiency of 0.65 to estimate displaced shaft power. Keep the reference engine rate of 185 g/kWh. Cap savings at 20% remaining rated power because [EPA port emissions guidance, section 3.7](https://www.epa.gov/sites/default/files/2020-10/documents/420b20046.pdf#page=46) cautions that efficiency changes below that load. This modelling limit does not establish a safe engine setting. Reject situations where no setting can maintain speed within rated power.
+4. Charge motor power against an assumed 90% generator-to-rotor efficiency and 195 g/kWh, the post-2000 HFO auxiliary rate from the [Fourth IMO GHG Study, page 71](https://greenvoyage2050.imo.org/wp-content/uploads/2021/07/Fourth-IMO-GHG-Study-2020-Full-report-and-annexes_compressed.pdf#page=99). Net savings include the motor cost. Integrate over actual simulated hours.
+5. Divide the difference between the original baseline fuel and the assisted Green Route fuel by the original baseline fuel for combined savings. To isolate routing with the equipment installed, compare assisted baseline and assisted Green Route fuel, dividing by assisted baseline fuel. Both calculations use sums across the same assessed trips. The original experiment withheld the equipment totals if any trip lacks a matched replay.
+
+The model assumes independent rotors without wake interference, instantaneous control and no changes in cargo, ship stability, deck layout, wind shielding, leeway or rudder resistance. Actual fitting, structural feasibility, motor availability and net performance require vessel-specific engineering and measurements. The study cannot prove achieved savings.
+
+Run `python -m scripts.replay_fleet_wind` from the project root to rebuild the paired results with local weather. The optional `--fetch-missing` flag requests missing historical weather from Open-Meteo. The [replay index](../data/processed/fleet_cases/wind_replay.json) binds each result to its source path, dates, weather identifier and original fuel totals. A replaced weather snapshot is flagged. Both unassisted totals must reproduce within 0.1 kg per path. Neither the AIS archive nor the ordinary route totals receive hardware savings.
+

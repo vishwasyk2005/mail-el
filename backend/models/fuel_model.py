@@ -5,6 +5,7 @@ Wind follows the added-resistance structure of IMO MEPC.1/Circ.796 and ITTC
 speed/power trial guidance. The default windage profile is not vessel calibrated.
 """
 import math
+from backend.models.wave_resistance import added_resistance_n
 
 MS_TO_KNOTS = 1.94384449
 CO2_T_PER_FUEL_T = 3.114  # Default HFO mass conversion; actual fuel may differ.
@@ -67,7 +68,9 @@ def wind_resistance(speed_over_ground_knots, speed_through_water_knots, wind_spe
 def segment_estimate(distance_nm, heading, speed_knots=12, reference_fuel_tpd=24,
                      environment=None, reference_speed=None, *, frontal_area_m2=800.0,
                      wind_drag_coefficient=0.8, propulsive_efficiency=0.65,
-                     specific_fuel_consumption_g_kwh=185.0):
+                     specific_fuel_consumption_g_kwh=185.0, fixed_fuel_tpd=0.0,
+                     variable_co2_factor=CO2_T_PER_FUEL_T, fixed_co2_factor=CO2_T_PER_FUEL_T,
+                     wave_hull=None, engine_mcr_kw=None):
     """Estimate a segment at fixed speed through water, including course keeping.
 
     Reference fuel is the calm-water/still-air burn at reference_speed (12 kt when
@@ -96,29 +99,56 @@ def segment_estimate(distance_nm, heading, speed_knots=12, reference_fuel_tpd=24
     hours = distance_nm / ground_speed if feasible else float('inf')
     wave_height = max(0.0, float(environment.get('wave_height') or 0))
     wave_direction = environment.get('wave_direction')
-    opposing = ((1 + math.cos(math.radians(float(wave_direction) - heading))) / 2
-                if wave_direction is not None else .5)
-    # Illustrative resistance approximation, not an ITTC wave-response model.
-    wave_factor = 1 + .035 * wave_height ** 2 * (.4 + .6 * opposing)
-    burn_tph = reference_fuel_tpd / 24 * (speed_knots / reference_speed) ** 3
+    if not 0 <= fixed_fuel_tpd < reference_fuel_tpd:
+        raise ValueError('Fixed daily fuel must be nonnegative and below total daily fuel.')
+    fixed_tph = fixed_fuel_tpd / 24
+    propulsion_tph = (reference_fuel_tpd - fixed_fuel_tpd) / 24 * (speed_knots / reference_speed) ** 3
+    burn_tph = propulsion_tph + fixed_tph
+    wave_force = wave_power = relative_wave = None
+    if wave_hull is None:
+        # The custom-rate option has no hull dimensions.
+        opposing = ((1 + math.cos(math.radians(float(wave_direction) - heading))) / 2
+                    if wave_direction is not None else .5)
+        wave_tph = propulsion_tph * .035 * wave_height**2 * (.4+.6*opposing)
+    else:
+        # Heading supplied by the graph is course over ground. Resolve the
+        # bow heading needed to counter the transverse current.
+        bow = heading - math.degrees(math.atan2(cross_current, through_track_speed))
+        if wave_direction is not None:
+            relative_wave = abs((float(wave_direction)-bow+180) % 360-180)
+        wave_force = added_resistance_n(wave_hull, speed_knots/MS_TO_KNOTS,
+                                        environment.get('wave_height'),
+                                        environment.get('wave_period'), relative_wave)
+        if wave_force is not None:
+            wave_power = wave_force * (speed_knots/MS_TO_KNOTS) / propulsive_efficiency / 1000
+        wave_tph = (wave_power or 0.) * specific_fuel_consumption_g_kwh / 1e6
+    wave_factor = 1 + wave_tph / propulsion_tph
     wind = wind_resistance(max(0.0, ground_speed), speed_knots,
                            environment.get('wind_speed_ms'), environment.get('wind_direction'),
                            heading, frontal_area_m2=frontal_area_m2,
                            wind_drag_coefficient=wind_drag_coefficient,
                            propulsive_efficiency=propulsive_efficiency,
                            specific_fuel_consumption_g_kwh=specific_fuel_consumption_g_kwh)
-    fuel = (burn_tph * wave_factor + wind['wind_fuel_rate_tph']) * hours
+    # Auxiliary loads run for the actual time at sea. Waves affect propulsion only.
+    variable_tph = propulsion_tph + wave_tph + wind['wind_fuel_rate_tph']
+    engine_kw = variable_tph * 1e6 / specific_fuel_consumption_g_kwh
+    power_limited = engine_mcr_kw is not None and engine_kw > engine_mcr_kw
+    fuel = (variable_tph + fixed_tph) * hours
+    co2 = (variable_tph * variable_co2_factor + fixed_tph * fixed_co2_factor) * hours
     still_water_fuel = burn_tph * distance_nm / speed_knots
-    wave_fuel = burn_tph * (wave_factor - 1) * hours if feasible else float('inf')
+    wave_fuel = wave_tph * hours if feasible else float('inf')
     wind_fuel = wind['wind_fuel_rate_tph'] * hours if feasible else float('inf')
     return {'distance_nm': distance_nm, 'duration_hours': hours, 'fuel_t': fuel,
-            'co2_t': fuel * CO2_T_PER_FUEL_T, 'current_knots': assistance,
+            'co2_t': co2, 'current_knots': assistance,
             'cross_current_knots': cross_current, 'wave_height': wave_height,
             'speed_over_ground': max(0.0, ground_speed) if feasible else 0.0,
-            'wave_factor': wave_factor, 'navigable': feasible,
+            'wave_factor': wave_factor, 'navigable': feasible and not power_limited,
+            'wave_added_force_n': wave_force, 'wave_added_power_kw': wave_power,
+            'relative_wave_deg': relative_wave, 'engine_power_kw': engine_kw,
+            'power_limited': power_limited,
             'reference_speed_knots': reference_speed, 'reference_fuel_tpd': reference_fuel_tpd,
             'wind_speed_ms': environment.get('wind_speed_ms'),
-            'wind_factor': 1 + wind['wind_fuel_rate_tph'] / (burn_tph * wave_factor),
+            'wind_factor': 1 + wind['wind_fuel_rate_tph'] / (propulsion_tph * wave_factor + fixed_tph),
             'calm_fuel_t': still_water_fuel,
             'current_fuel_delta_t': burn_tph * hours - still_water_fuel,
             'wave_fuel_t': wave_fuel, 'wind_fuel_t': wind_fuel, **wind}

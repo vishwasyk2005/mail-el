@@ -1,0 +1,45 @@
+{
+  "name": "DP WORLD INDUS",
+  "imo": "9571325",
+  "mmsi": "419002142",
+  "type": "Container ship",
+  "voyage": "649",
+  "origin": "chennai",
+  "destination": "visakhapatnam-1730089189",
+  "departure": "2026-12-11T08:26:00+05:30",
+  "moored": "2026-12-12T13:08:00+05:30",
+  "reported_nm": 328,
+  "reported_knots": 13.7,
+  "sources": {
+    "Rynda": "https://rynda.io/vessels/9571325-dp-world-indus",
+    "Skypace": "https://skypace.com/vessels/dp-world-indus",
+    "EconDB": "https://www.econdb.com/maritime/voyage/740981/649%20Mundra%20to%20Cochin%20-%20Internal%20India%20Feeders%20Connection/",
+    "MyShipTracking": "https://www.myshiptracking.com/vessels/dp-world-indus-mmsi-419002142-imo-9571325"
+  },
+  "checked": "2026-12-15",
+  "track_complete": false,
+  "local_reports": [
+    {
+      "source": "AISStream / live_ais_recording_20261211.jsonl",
+      "utc": "2026-12-11T01:43:38.715322Z",
+      "latitude": 13.107006666666667,
+      "longitude": 80.29963166666667,
+      "speed_knots": 0.0
+    },
+    {
+      "source": "AISStream / live_ais_recording_20261211.jsonl",
+      "utc": "2026-12-11T03:00:18.261046Z",
+      "latitude": 13.105664999999998,
+      "longitude": 80.32348333333333,
+      "speed_knots": 7.5
+    },
+    {
+      "source": "AISStream / live_ais_recording_20261211.jsonl",
+      "utc": "2026-12-11T03:01:28.575090Z",
+      "latitude": 13.10497,
+      "longitude": 80.32595833333333,
+      "speed_knots": 7.9
+    }
+  ],
+  "forecast_sha256": "e90b415801e4cb40f9c7f2916b7c5fdc22ce45a8346573e5817fc7962d549ea4"
+}

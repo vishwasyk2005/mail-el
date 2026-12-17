@@ -36,6 +36,59 @@ def wind_forecast(hours=24):
             'hourly_units': {'wind_speed_10m': 'm/s'}}
 
 
+@pytest.mark.parametrize('seconds_used, expected_calls', [(8, 2), (60, 1)])
+def test_detour_candidates_share_a_single_minute(monkeypatch, land, seconds_used, expected_calls):
+    from types import SimpleNamespace
+    from backend.services import route_optimizer
+
+    now = 1000
+    deadlines = []
+    def try_detour(points, anchors, blocked, fuel, field, complete, deadline):
+        nonlocal now
+        deadlines.append(deadline)
+        now += seconds_used
+        return None
+
+    clock = SimpleNamespace(monotonic=lambda: now, perf_counter=lambda: now)
+    monkeypatch.setattr(route_optimizer, 'time', clock)
+    monkeypatch.setattr(route_optimizer, 'optimize_offsets', try_detour)
+    result = optimize_route(ORIGIN, DESTINATION, [marine_forecast()], weather=[wind_forecast()],
+                            land=land, planned_at=DEPARTURE, voyage_legs=[])
+    search = result['optimization']
+    assert deadlines == [1060] * expected_calls
+    assert search['offset_search_budget_seconds'] == 60
+    assert search['timings']['offset_search_seconds'] == seconds_used * expected_calls
+    assert ('The detour search reached its 60-second limit.' in search['single_arrival_limits']) == (seconds_used == 60)
+
+
+def test_timing_is_separate_from_route_comparison_and_reported_at_12_knots(land, monkeypatch):
+    from backend.agents.reporter import render_report
+    # Compare forecast ages at the same instant, even if the two searches take seconds.
+    # Marine and wind selection each look up the clock in their own module.
+    def fixed_time(value=None):
+        return utc_time(DEPARTURE if value is None else value)
+    monkeypatch.setattr('backend.services.route_environment.utc_time', fixed_time)
+    monkeypatch.setattr('backend.services.forecast_environment.utc_time', fixed_time)
+    waves = [3]*6 + [0]*18
+    params = dict(land=land, planned_at=DEPARTURE, speed_knots=12, weather=[wind_forecast()])
+    original = optimize_route(ORIGIN, DESTINATION, [marine_forecast(wave_heights=waves)], **params)
+    result = optimize_route(ORIGIN, DESTINATION, [marine_forecast(wave_heights=waves)],
+                            departure_window_hours=24, **params)
+    assert original['departure_window'] is None
+    assert original['savings'] == result['savings']
+    for name in ('baseline', 'optimized'):
+        assert original[name] == result[name]
+    extras = result['departure_window']
+    assert extras['speed_knots'] == 12
+    assert extras['options'][0]['combined_pct'] == result['savings']['fuel_pct']
+    assert extras['best']['delay_hours'] == 6
+    assert extras['best']['combined_pct'] > result['savings']['fuel_pct']
+    assert extras['skipped_hours'] == [18, 24]
+    assert all(slot['candidate_index'] in extras['candidate_indices'] for slot in extras['options'])
+    html = render_report(dict(result,id='test',type='route'))
+    assert 'Optional departure comparison' in html and 'Fuel used while waiting is excluded' in html
+
+
 def test_currents_waves_and_wind_can_make_longer_route_cheaper_at_same_speed(monkeypatch, land):
     def synthetic_environment(self, lat, lon, planned_at):
         in_weather_band = abs(lat) < .15 and .2 < lon < .8

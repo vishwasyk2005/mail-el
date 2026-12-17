@@ -5,6 +5,8 @@ requests. Provider returned hourly nulls and actual horizons are retained.
 """
 import argparse
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -112,7 +114,7 @@ def update_catalog_metadata(collected, metadata):
         write_atomic(sources_path, sources)
 
 
-def fetch_batch(client, points, kind, forecast_days, attempts=3):
+def fetch_batch(client, points, kind, forecast_days, attempts=3, *, multi_model=False):
     url = MARINE_URL if kind == 'marine' else WIND_URL
     params = {'latitude': ','.join(str(p[0]) for p in points),
               'longitude': ','.join(str(p[1]) for p in points),
@@ -120,6 +122,10 @@ def fetch_batch(client, points, kind, forecast_days, attempts=3):
               'forecast_days': forecast_days, 'timezone': 'UTC', 'cell_selection': 'sea'}
     if kind == 'weather':
         params['wind_speed_unit'] = 'ms'
+    if multi_model:
+        from backend.services.forecast_models import FIELDS, MODELS, combine
+        params['hourly'] = ','.join(FIELDS[kind])
+        params['models'] = ','.join(MODELS[kind])
     for attempt in range(attempts):
         response = client.get(url, params=params)
         if response.status_code == 400 and forecast_days > 8:
@@ -147,23 +153,32 @@ def fetch_batch(client, points, kind, forecast_days, attempts=3):
                        source_url=url, provenance='MODEL FORECAST', requested_latitude=lat, requested_longitude=lon,
                        requested_forecast_days=params['forecast_days'])
             row['model_selection'] = 'Open-Meteo Best Match (models are not explicitly pinned)'
+        if multi_model:
+            return [combine(row, kind) for row in rows]
         return rows
     raise RuntimeError(f'{kind}: refresh failed')
 
 
-def download_points(points, forecast_days=10, batch_size=20, *, budget_seconds=90, cancelled=lambda: False):
+def download_points(points, forecast_days=10, batch_size=20, *, budget_seconds=90, cancelled=lambda: False,
+                    multi_model=False):
     """Download both fields within a bounded budget; never publish partial work."""
     deadline = time.monotonic() + budget_seconds
     batches = [points[i:i + batch_size] for i in range(0, len(points), batch_size)]
     collected = {'marine': [], 'weather': []}
-    with httpx.Client(headers={'User-Agent': 'SamudraRakshakAI-ResearchPrototype/1.0'}) as client:
+    workers = ThreadPoolExecutor(max_workers=2) if multi_model else nullcontext()
+    with httpx.Client(headers={'User-Agent': 'SamudraRakshakAI-ResearchPrototype/1.0'}) as client, workers as pool:
         for index, batch in enumerate(batches):
+            remaining = deadline - time.monotonic()
+            if cancelled() or remaining <= 0:
+                raise RuntimeError('Forecast download budget exceeded or service stopped; previous cache retained')
+            client.timeout = httpx.Timeout(min(12, remaining))
+            # Marine and wind use independent endpoints. Only one batch is in
+            # flight per endpoint, and neither is published on a partial failure.
+            jobs = {k: pool.submit(fetch_batch, client, batch, k, forecast_days, attempts=1, multi_model=True)
+                    for k in collected} if pool else {}
             for kind in collected:
-                remaining = deadline - time.monotonic()
-                if cancelled() or remaining <= 0:
-                    raise RuntimeError('Forecast download budget exceeded or service stopped; previous cache retained')
-                client.timeout = httpx.Timeout(min(10, remaining))
-                collected[kind].extend(fetch_batch(client, batch, kind, forecast_days, attempts=1))
+                rows = jobs[kind].result() if pool else fetch_batch(client, batch, kind, forecast_days, attempts=1)
+                collected[kind].extend(rows)
                 print(f'{kind}: batch {index + 1}/{len(batches)} received', flush=True)
     if cancelled() or time.monotonic() > deadline:
         raise RuntimeError('Forecast download budget exceeded or service stopped; previous cache retained')
@@ -179,6 +194,9 @@ def download_points(points, forecast_days=10, batch_size=20, *, budget_seconds=9
                                     'coverage_end': max(row['hourly']['time'][-1] for row in rows)}
                              for kind, rows in collected.items()},
                 'note': 'Genuine numerical model forecasts; field-specific nulls and finite forecast horizons remain explicit.'}
+    if multi_model:
+        from backend.services.forecast_models import model_summary
+        metadata['model_summary'] = model_summary(collected)
     return collected, metadata
 
 

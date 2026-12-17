@@ -7,6 +7,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
+from bisect import bisect_left, bisect_right
+from itertools import accumulate
+from shapely.geometry import LineString, Point
 
 from backend.config import DATA
 from backend.services.ais_time import parse_time
@@ -120,7 +123,7 @@ def _port_visits(block, nearby):
     return visits
 
 
-def extract_legs(ships, ports, cutoff):
+def port_lookup(ports):
     cells = defaultdict(list)
     for port in ports:
         point = (float(port['latitude']), float(port['longitude']))
@@ -134,20 +137,31 @@ def extract_legs(ships, ports, cutoff):
                       for x in range(lon-1, lon+2) for p, port_id in cells.get((y, x), ()))
         distance, port = min(candidates, default=(math.inf, None))
         return port if distance <= PORT_RADIUS_KM else None
+    return nearby
+
+
+def continuous_blocks(fixes, cutoff):
+    block = []
+    for fix in fixes:
+        if not cutoff - MAX_AGE <= fix.time <= cutoff:
+            continue
+        if block:
+            gap = fix.time - block[-1].time
+            miles = haversine(fix.point, block[-1].point) / 1.852
+            if gap > MAX_GAP or miles > 45 * gap.total_seconds() / 3600 + .12:
+                yield block
+                block = []
+        block.append(fix)
+    if block:
+        yield block
+
+
+def extract_legs(ships, ports, cutoff):
+    nearby = port_lookup(ports)
 
     for vessel, fixes in ships.items():
-        block = []
-        for fix in fixes:
-            if not cutoff - MAX_AGE <= fix.time <= cutoff:
-                continue
-            if block:
-                gap = fix.time - block[-1].time
-                miles = haversine(fix.point, block[-1].point) / 1.852
-                if gap > MAX_GAP or miles > 45 * gap.total_seconds() / 3600 + .12:
-                    yield from _legs(vessel, block, nearby)
-                    block = []
-            block.append(fix)
-        yield from _legs(vessel, block, nearby)
+        for block in continuous_blocks(fixes, cutoff):
+            yield from _legs(vessel, block, nearby)
 
 
 def _legs(vessel, block, nearby):
@@ -158,17 +172,96 @@ def _legs(vessel, block, nearby):
             yield Leg(a[0], b[0], vessel, (vessel, block[0].time), index, fixes)
 
 
-def local_legs(cutoff):
+def local_ship_positions():
     raw = DATA / 'raw'
     paths = sorted([*raw.glob('live_ais_recording_*.jsonl'), *(raw / 'vesselfinder').glob('*.csv'),
                     *(raw / 'myshiptracking').glob('*.csv')])
     files = tuple((str(p), p.stat().st_mtime_ns, p.stat().st_size) for p in paths)
+    return _load_files(files)
+
+
+def local_legs(cutoff):
     ports = [p for p in records('ports') if -3 <= p['latitude'] <= 28 and 57 <= p['longitude'] <= 98]
-    return extract_legs(_load_files(files), ports, cutoff)
+    return extract_legs(local_ship_positions(), ports, cutoff)
 
 
-def select_itinerary(legs, origin, destination, land, ports=()):
-    """Prefer direct, uninterrupted single-vessel, then comparable recorded legs."""
+def partial_passage(ships, ports, origin, destination, cutoff, land):
+    """Verified pieces of one interrupted passage with observed calls at both ports."""
+    if not origin.get('id') or not destination.get('id'):
+        return []
+    # Most regional ships never approached both ports. Avoid indexing or
+    # interpreting their unrelated fixes as evidence for this port pair.
+    ends = [(float(p['latitude']), float(p['longitude'])) for p in (origin, destination)]
+    def near(point, fix):
+        return (fix.speed <= 1 and abs(fix.point[0]-point[0]) < .07 and abs(fix.point[1]-point[1]) < .07)
+    nearby = None
+    best, best_nm = [], 0.
+    for vessel, fixes in ships.items():
+        if not all(any(near(p, f) for f in fixes) for p in ends):
+            continue
+        if nearby is None:
+            nearby = port_lookup(ports)
+        blocks = list(continuous_blocks(fixes, cutoff))
+        calls = [(port, i, first, last) for i, block in enumerate(blocks)
+                 for port, first, last in _port_visits(block, nearby)]
+        for departure, arrival in zip(calls, calls[1:]):
+            a, i, _, last = departure
+            b, j, first, _ = arrival
+            if (a, b) != (origin['id'], destination['id']) or i == j:
+                continue
+            if not (recorded_endpoint(origin, blocks[i][last].point, land) and
+                    recorded_endpoint(destination, blocks[j][first].point, land)):
+                continue
+            chunks = [blocks[i][last:], *blocks[i+1:j], blocks[j][:first+1]]
+            # An implausible jump or long silence cannot link the two calls.
+            def plausible_gap(left, right):
+                hours = (right[0].time-left[-1].time).total_seconds()/3600
+                return 1 < hours <= 24 and haversine(left[-1].point, right[0].point)/1.852 <= 45*hours+.12
+            if not all(plausible_gap(x, y) for x, y in zip(chunks, chunks[1:])):
+                continue
+            fragments = []
+            length = 0.
+            for chunk in chunks:
+                offshore = [n for n, f in enumerate(chunk) if not land.is_land(*f.point)]
+                if len(offshore) < 2:
+                    continue
+                fixes_at_sea = chunk[offshore[0]:offshore[-1]+1]
+                points = [f.point for f in fixes_at_sea]
+                edges = [(p,q) for p,q in zip(points, points[1:]) if p != q]
+                if not edges or any(land.blocks_cargo_edge(p,q) for p,q in edges):
+                    continue
+                if haversine(points[0], points[-1]) < 3:
+                    continue
+                fragments.append({'points':points, 'mmsi':vessel, 'sources':sorted({f.source for f in fixes_at_sea}),
+                                  'start_time':fixes_at_sea[0].time.isoformat(), 'end_time':fixes_at_sea[-1].time.isoformat()})
+                length += sum(haversine(p,q)/1.852 for p,q in edges)
+            if length > best_nm:
+                best, best_nm = fragments, length
+    return best
+
+
+def fit_fragment(connector, points, step, blocked):
+    """Locate forward-running observations on one connector, outside fixed lanes."""
+    if len(connector) < 2:
+        return None
+    line = LineString(connector)
+    offsets = [0., *accumulate(math.dist(p,q) for p,q in zip(connector, connector[1:]))]
+    start, end = (line.project(Point(p)) for p in (points[0], points[-1]))
+    if start >= end:
+        return None
+    i = max(0, bisect_right(offsets, start)-1)
+    j = min(len(connector)-1, bisect_left(offsets, end))
+    if i >= j or max(haversine(connector[i], points[0]), haversine(connector[j], points[-1])) > 2*step*111:
+        return None
+    if any(p != q and blocked(p,q) for p,q in zip([connector[i], *points], [*points, connector[j]])):
+        return None
+    if not LineString([*connector[:i+1], *points, *connector[j:]]).is_simple:
+        return None
+    return i, j
+
+
+def candidate_itineraries(legs, origin, destination, land, ports=()):
+    """Return every eligible track in the first available tier and stop count."""
     outgoing = defaultdict(list)
     catalogue = {str(p['id']): p for p in records('ports')}
     catalogue.update((str(p['id']), p) for p in ports if 'id' in p)
@@ -176,7 +269,7 @@ def select_itinerary(legs, origin, destination, land, ports=()):
     def harbour_side(port_id, point):
         return port_id in catalogue and recorded_endpoint(catalogue[port_id], point, land)
 
-    for leg in sorted(legs, key=lambda leg: leg.fixes[-1].time, reverse=True):
+    for leg in sorted(legs, key=lambda leg: (leg.fixes[-1].time, leg.mmsi), reverse=True):
         if any(crosses_shoals(a.point, b.point) for a, b in zip(leg.fixes, leg.fixes[1:])):
             continue
         # Exclude harbour approaches clipped by the generalized land buffer.
@@ -195,13 +288,34 @@ def select_itinerary(legs, origin, destination, land, ports=()):
             continue
         outgoing[leg.origin].append((leg, points))
 
+    direct = [[item] for item in outgoing[origin] if item[0].destination == destination]
+    if direct:
+        return direct
+
+    # Prune dead ends without discarding two different voyages that share a
+    # connection. Their elapsed times and fuel costs may differ at that point.
+    incoming = defaultdict(set)
+    for port, options in outgoing.items():
+        for leg, _ in options:
+            incoming[leg.destination].add(port)
+    reachable = {destination}
+    pending = [destination]
+    while pending:
+        predecessors = incoming[pending.pop()] - reachable
+        reachable.update(predecessors)
+        pending.extend(predecessors)
+    if origin not in reachable:
+        return []
+
     for combine in (False, True):
         queue = deque([(origin, [], {origin})])
-        seen = set()
+        matches = []
         while queue:
             port, path, used = queue.popleft()
+            if matches and len(path) >= len(matches[0]):
+                break
             for leg, points in outgoing.get(port, ()):
-                if leg.destination in used:
+                if leg.destination in used or leg.destination not in reachable:
                     continue
                 if path:
                     prev, prev_points = path[-1]
@@ -216,9 +330,15 @@ def select_itinerary(legs, origin, destination, land, ports=()):
                         continue
                 candidate = path + [(leg, points)]
                 if leg.destination == destination:
-                    return candidate
-                state = (leg.sequence, leg.ordinal, frozenset(used))
-                if state not in seen:
-                    seen.add(state)
+                    matches.append(candidate)
+                elif not matches:
                     queue.append((leg.destination, candidate, used | {leg.destination}))
+        if matches:
+            return matches
     return []
+
+
+def select_itinerary(legs, origin, destination, land, ports=()):
+    """Geometry-only lookup for callers that do not supply a voyage fuel model."""
+    matches = candidate_itineraries(legs, origin, destination, land, ports)
+    return matches[0] if matches else []

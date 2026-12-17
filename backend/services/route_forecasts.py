@@ -9,6 +9,7 @@ import json
 import logging
 import math
 import threading
+import time
 from collections import OrderedDict
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -17,6 +18,7 @@ import httpx
 
 from backend import config
 from backend.services.forecast_environment import utc_time, iso
+from backend.services.forecast_models import model_summary
 from backend.services.geospatial import haversine, bearing, EARTH_KM
 from scripts.refresh_route_forecasts import download_points, write_atomic, update_catalog_metadata
 
@@ -106,6 +108,7 @@ class RouteForecasts:
         self._last_error = None
         self._regional_error = None
         self._corridor_attempts = OrderedDict()
+        self._retry_after = 0.
 
     def snapshot(self):
         bundle = _read(self.processed / 'route_forecasts.json', {})
@@ -133,7 +136,7 @@ class RouteForecasts:
 
     def refresh_regional(self):
         bundle = self.snapshot()
-        if not self.enabled or self.status(bundle)['status'] == 'FRESH':
+        if not self.enabled or time.monotonic() < self._retry_after or self.status(bundle)['status'] == 'FRESH':
             return False
         now = datetime.now(timezone.utc)
         if self._last_attempt and _age(self._last_attempt, now) < .25:
@@ -162,11 +165,45 @@ class RouteForecasts:
             self._last_error = self._regional_error = None
             return True
         except (httpx.HTTPError, OSError, ValueError, RuntimeError) as exc:
+            self._respect_rate_limit(exc)
             self._last_error = self._regional_error = f'Regional refresh failed ({type(exc).__name__}); previous forecasts retained.'
             logger.warning(self._last_error)
             return False
         finally:
             self._download_lock.release()
+
+    def _respect_rate_limit(self, exc):
+        if not isinstance(exc, httpx.HTTPStatusError) or exc.response.status_code != 429:
+            return
+        value = exc.response.headers.get('Retry-After', '')
+        try:
+            seconds = int(value)
+        except ValueError:
+            from email.utils import parsedate_to_datetime
+            try:
+                seconds = (parsedate_to_datetime(value)-datetime.now(timezone.utc)).total_seconds()
+            except (ValueError,TypeError,OverflowError):
+                seconds = 60
+        self._retry_after = time.monotonic() + max(1, seconds)
+
+    def _download_overlay(self, points, budget_seconds):
+        kwargs = dict(batch_size=40, budget_seconds=budget_seconds, cancelled=self._stopped.is_set)
+        if self.downloader is not download_points:
+            return self.downloader(points, **kwargs)
+        started = time.monotonic()
+        try:
+            return self.downloader(points, multi_model=True, **kwargs)
+        except (httpx.HTTPError, RuntimeError, ValueError, KeyError, TypeError) as exc:
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code != 400:
+                raise
+            remaining = budget_seconds - (time.monotonic()-started)
+            if remaining < 5 or self._stopped.is_set():
+                raise
+            # A model may be unavailable. Keep the full route query, without
+            # retrying throttled requests or filling missing fields with zero.
+            kwargs['budget_seconds'] = remaining
+            rows, metadata = self.downloader(points, **kwargs)
+            return rows, {**metadata, 'model_fallback': True}
 
     def _point_overlay(self, points, *, budget_seconds, context='Detailed route'):
         """Reuse or atomically download one bounded set of query locations."""
@@ -177,12 +214,17 @@ class RouteForecasts:
         stamp = (overlay.get('metadata') or {}).get('refreshed_at')
         fresh = _age(stamp, now)
         cached = bool(fresh is not None and fresh < self.refresh_hours and overlay.get('marine') and overlay.get('weather'))
+        if self.enabled and self.downloader is download_points and not overlay.get('metadata', {}).get('model_summary'):
+            cached = False
         downloaded = False
         note = None
         last_attempt = self._corridor_attempts.get(signature)
         cooling_down = last_attempt is not None and _age(last_attempt, now) < .25
         if not cached and cooling_down:
             note = f'{context} forecast refresh is waiting to retry after a recent failure; using saved forecasts.'
+        if not cached and time.monotonic() < self._retry_after:
+            cooling_down = True
+            note = 'Forecast provider rate limit reached. Using saved data within its forecast horizon.'
         if not cached and budget_seconds <= 0:
             note = f'{context} forecast download time budget is exhausted; previous forecasts retained.'
         if not cached and not cooling_down and self.enabled and points and budget_seconds > 0:
@@ -192,13 +234,14 @@ class RouteForecasts:
                     self._corridor_attempts.move_to_end(signature)
                     if len(self._corridor_attempts) > 24:
                         self._corridor_attempts.popitem(last=False)
-                    collected, metadata = self.downloader(points, batch_size=40, budget_seconds=budget_seconds, cancelled=self._stopped.is_set)
+                    collected, metadata = self._download_overlay(points, budget_seconds)
                     overlay = {**collected, 'metadata': metadata}
                     write_atomic(path, overlay)
                     cached = True
                     downloaded = True
                     self._last_error = self._regional_error
-                except (httpx.HTTPError, OSError, ValueError, RuntimeError) as exc:
+                except (httpx.HTTPError, OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
+                    self._respect_rate_limit(exc)
                     note = f'{context} forecast download failed ({type(exc).__name__}); previous forecasts retained.'
                     self._last_error = note
                 finally:
@@ -206,6 +249,8 @@ class RouteForecasts:
             else:
                 note = 'Forecast refresh already in progress; using the saved forecast snapshot for this calculation.'
         available = bool(overlay.get('marine') and overlay.get('weather'))
+        if overlay.get('metadata', {}).get('model_fallback'):
+            note = (note+' ' if note else '')+'The multi-model request was unavailable. The route uses Open-Meteo Best Match.'
         if not cached:
             # An older successful detailed download is still useful within its
             # valid forecast horizon. Keep it, label its age, and let the same
@@ -217,9 +262,28 @@ class RouteForecasts:
                 'cache_reused': available and not downloaded, 'note': note}
 
     def for_corridor(self, coordinates, land=None):
-        bundle = self.snapshot()
         points, spacing = corridor_points(coordinates, land)
-        loaded = self._point_overlay(points, budget_seconds=35)
+        return self._corridor_snapshot(points, spacing)
+
+    def for_recorded_paths(self, paths, land=None):
+        if len(paths) == 1:
+            return self.for_corridor(paths[0], land)
+        # Sample each actual track independently. Concatenating them would
+        # create fictitious legs from one arrival back to the next departure.
+        locations = set()
+        spacing = 0
+        for path in paths:
+            points, path_spacing = corridor_points(path, land)
+            locations.update(points)
+            spacing = max(spacing, path_spacing)
+        points = sorted(locations)
+        if len(points) > 240:
+            points = [points[round(i * (len(points) - 1) / 239)] for i in range(240)]
+        return self._corridor_snapshot(points, spacing)
+
+    def _corridor_snapshot(self, points, spacing):
+        bundle = self.snapshot()
+        loaded = self._point_overlay(points, budget_seconds=45)
         overlay, note = loaded['overlay'], loaded['note']
         combined = {kind: merge_samples(bundle[kind], overlay.get(kind, [])) for kind in ('marine', 'weather')}
         metadata = {**self.status(combined), 'corridor_status': 'AVAILABLE' if loaded['available'] else 'UNAVAILABLE',
@@ -227,6 +291,9 @@ class RouteForecasts:
                     'corridor_samples': len(overlay.get('marine', [])), 'target_spacing_km': spacing,
                     'corridor_width_each_side_km': 40, 'note': note,
                     'snapshot_id': hashlib.sha256(json.dumps(combined, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:20]}
+        summary = model_summary(combined)
+        if summary:
+            metadata.update(model_summary=summary, model_selection='Explicit route models with regional Best Match support')
         return {**combined, 'metadata': metadata}
 
     def fill_gaps(self, coordinates, land, snapshot, *, budget_seconds=20):
@@ -271,13 +338,21 @@ class RouteForecasts:
             'budget_seconds': budget_seconds, 'note': loaded['note'],
         }
         metadata['snapshot_id'] = hashlib.sha256(json.dumps(combined, sort_keys=True, separators=(',', ':')).encode()).hexdigest()[:20]
+        summary = model_summary(combined)
+        if summary:
+            metadata.update(model_summary=summary, model_selection='Explicit route models with regional Best Match support')
         return {**combined, 'metadata': metadata}
 
     async def run(self):
         self._stopped.clear()
+        from backend.services.fleet_forecasts import archive_regional
+        if self.processed == config.PROCESSED:
+            await asyncio.to_thread(archive_regional, self)
         try:
             while True:
-                await asyncio.to_thread(self.refresh_regional)
+                updated = await asyncio.to_thread(self.refresh_regional)
+                if updated and self.processed == config.PROCESSED:
+                    await asyncio.to_thread(archive_regional, self)
                 await asyncio.sleep(60)
         finally:
             self._stopped.set()

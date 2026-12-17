@@ -48,11 +48,11 @@ datasets:
   source: https://open-meteo.com/en/docs/marine-weather-api
   license: CC BY 4.0; free endpoint for non-commercial use
   attribution: Open-Meteo; Météo-France / Copernicus Marine; ECMWF
-  date_downloaded: '2026-12-10T21:55:24.255044+00:00'
+  date_downloaded: '2026-12-17T00:31:05.961332+00:00'
   geographic_coverage: Indian Ocean / India; global context where indicated
   coverage_dates:
-  - 2026-12-10T00:00
-  - 2026-12-19T23:00
+  - 2026-12-17T00:00
+  - 2026-12-26T23:00
   format: JSON / GeoJSON
   processed_file: data/processed/marine.json
   refresh_strategy: Run python scripts/refresh_route_forecasts.py --forecast-days 10; refresh before voyage
@@ -84,7 +84,7 @@ datasets:
     - swell_wave_height
     - wind_wave_height
   refresh_metadata_file: .run/route-forecast-refresh.json
-  processed_sha256: 6309db80cdde5025dfff6a189c1b7297345ad96afe3e5a4d6a92a241789083c2
+  processed_sha256: 329ff38523e3b4ef53dafba1fed19dced2f8b8c0db0aadef20a135ddbe3fc59a
   field_status_at_refresh:
     AVAILABLE: 90
     MISSING_VALUES: 35
@@ -165,11 +165,11 @@ datasets:
   source: https://open-meteo.com/en/docs
   license: CC BY 4.0; free endpoint for non-commercial use
   attribution: Open-Meteo and its weather-model providers
-  date_downloaded: '2026-12-10T21:55:24.573722+00:00'
+  date_downloaded: '2026-12-17T00:31:06.306923+00:00'
   geographic_coverage: Indian Ocean / India; global context where indicated
   coverage_dates:
-  - 2026-12-10T00:00
-  - 2026-12-19T23:00
+  - 2026-12-17T00:00
+  - 2026-12-26T23:00
   format: JSON / GeoJSON
   processed_file: data/processed/weather.json
   refresh_strategy: Run python scripts/refresh_route_forecasts.py --forecast-days 10; refresh before voyage
@@ -193,7 +193,7 @@ datasets:
     - wind_direction_10m
     wind_speed_unit: ms
   refresh_metadata_file: .run/route-forecast-refresh.json
-  processed_sha256: e29f6c1a5b0c696dee176c1595e04522b2982337659d75493c31bff9f8ceca2f
+  processed_sha256: 000dccbe3f0ff96c440ba5b4155475f81502d8793a31b4a61e50ebae402dcd84
   field_status_at_refresh:
     AVAILABLE: 126
   caveat: 'Requested grid locations can contain null forecast fields. Status counts at refresh: AVAILABLE=126.

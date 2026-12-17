@@ -24,6 +24,10 @@ APPROACHES = {
         'https://gmbports.org/navlakhi-port'),
 }
 
+PLANNING_APPROACHES = {**APPROACHES,
+    'mangaluru': ((12 + 55/60 + 6.2/3600, 74 + 46/60 + 17.6/3600), 'Fairway reference in the New Mangalore port rules',
+        'https://newmangaloreport.gov.in/sites/default/files/2022-08/6_0.pdf#page=3')}
+
 # Kerala Maritime Board lists the Valiyathura pier as inactive, with no cargo anchorage.
 # https://kmb.kerala.gov.in/en/ports/valiyathura-port
 INACTIVE_PORTS = {'nga-306': 'The Trivandrum catalogue entry is the inactive Valiyathura pier. The Kerala Maritime Board lists no cargo anchorage here.'}
@@ -90,34 +94,48 @@ def harbour_water(start, land, max_km):
                 heapq.heappush(frontier, (distance, *cell))
 
 
+def connect_water_point(point, land, nearby, nodes, step, terminal_links, key, edge_blocked=None):
+    if land.is_land(*point):
+        return None
+    close = sorted((haversine(point, p), node) for node, p in nearby
+                   if abs(point[0]-p[0]) <= 2.5*step and abs(point[1]-p[1]) <= 2.5*step)
+    if close and close[0][0] < 1e-6:
+        return close[0][1]
+    links = [node for _, node in close if not land.blocks_cargo_edge(point, nodes[node]) and
+             not (edge_blocked and edge_blocked(point, nodes[node]))]
+    if links:
+        nodes[key] = point
+        for node in links[:12]:
+            terminal_links[key].append(node)
+            terminal_links[node].append(key)
+        return key
+    return None
+
+
 def grid_endpoint(port, land, nodes, step, terminal_links, key):
     if port.get('id') in INACTIVE_PORTS:
         raise PortAccessError(INACTIVE_PORTS[port['id']])
     pin = port_position(port)
-    reference = APPROACHES.get(port.get('id'))
+    reference = PLANNING_APPROACHES.get(port.get('id'))
     start = reference[0] if reference else shoreline_anchor(pin, land)
     name = port.get('name') or port.get('id') or 'Port'
     if start is None:
         raise PortAccessError(f'The coastline cannot identify which waterway serves {name}. A documented harbour approach is needed.')
     nearby = [(node, p) for node, p in nodes.items() if node[0] >= 0 and
               abs(start[0]-p[0]) <= 3*step + .1 and abs(start[1]-p[1]) <= 3*step + .1]
-    # A published point must be used exactly. For other ports follow only water
-    # from the pin until the regional buffer and an offshore graph link are clear.
-    candidates = [(start, 0)] if reference else harbour_water(start, land, 8)
+    # Keep established outer anchorages exact. From a coastal fairway or
+    # ordinary port pin, a larger buffer can require a nearby offshore endpoint.
+    # Only follow connected water, and keep the excluded approach bounded.
+    if reference and port.get('id') in APPROACHES:
+        candidates = [(start, 0)]
+    elif land.raw_land.intersects(Point(start[1], start[0])):
+        raise PortAccessError(f'The regional coastline cannot resolve the water approach for {name}.')
+    else:
+        candidates = harbour_water(start, land, 8)
     for point, _ in candidates:
-        if land.is_land(*point):
-            continue
-        close = sorted((haversine(point, p), node) for node, p in nearby
-                       if abs(point[0]-p[0]) <= 2.5*step and abs(point[1]-p[1]) <= 2.5*step)
-        if close and close[0][0] < 1e-6:
-            return close[0][1]
-        links = [node for _, node in close if not land.blocks_cargo_edge(point, nodes[node])]
-        if links:
-            nodes[key] = point
-            for node in links[:12]:
-                terminal_links[key].append(node)
-                terminal_links[node].append(key)
-            return key
+        node = connect_water_point(point, land, nearby, nodes, step, terminal_links, key)
+        if node is not None:
+            return node
     raise PortAccessError(f'The coastline grid cannot connect {name} to open water on its harbour side.')
 
 

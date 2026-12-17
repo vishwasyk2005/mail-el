@@ -3,24 +3,29 @@ import json
 import logging
 import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI,HTTPException,WebSocket,WebSocketDisconnect,Query
+from datetime import date
+from fastapi import FastAPI,HTTPException,WebSocket,WebSocketDisconnect,Query,Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse,FileResponse
 from fastapi.staticfiles import StaticFiles
 from backend import config
-from backend.schemas import RouteRequest,CommandRequest
+from backend.schemas import RouteRequest,CommandRequest,VesselComparisonRequest
 from backend.services import storage
 from backend.services.data_catalog import records,catalog,vessels as historical_vessels,read_json
 from backend.services.geospatial import haversine
-from backend.services.route_optimizer import optimize_route,RouteUnavailable
+from backend.services.route_optimizer import compare_searches,optimize_route,RouteUnavailable
+from backend.services.vessel_profiles import PROFILES
 from backend.services.palk_passage import saved_crossing
 from backend.services.route_requests import RouteRequests,RouteBusy
 from backend.services.route_forecasts import RouteForecasts
+from backend.services.fleet_impact import FleetImpact
+from backend.services.fleet_calls import PortPairs
+from backend.services.fleet_tracks import MAX_BYTES, import_positions
 from backend.services.websocket_manager import manager
 from backend.agents.orchestrator import Workflow,agent_states,STATE
 from backend.agents.reporter import render_report
 from backend.services.ais_time import parse_time
-from backend.services.forecast_environment import select_forecast
+from backend.services.forecast_environment import select_forecast,utc_time
 from backend.providers.aisstream import AISStreamProvider
 from backend.providers.global_fishing_watch import GlobalFishingWatchProvider
 from backend.providers.marine_weather import OpenMeteoProvider
@@ -33,6 +38,8 @@ background_tasks=set()
 last_broadcast={}
 route_requests=RouteRequests()
 route_forecasts=RouteForecasts(enabled=config.ROUTE_FORECAST_AUTO_REFRESH)
+fleet=FleetImpact()
+port_pairs=PortPairs()
 
 def track_task(coroutine):
     task=asyncio.create_task(coroutine);background_tasks.add(task);task.add_done_callback(background_tasks.discard);return task
@@ -45,12 +52,25 @@ async def on_ais(observation):
 async def verify_providers():
     await asyncio.gather(gfw.search('MANGALORE',1),llm.explain('Report readiness in one sentence.',{'platform':'SamudraRakshak AI','mode':'decision support','numerical_engines':'authoritative'}),return_exceptions=True)
 
+async def update_fleet():
+    # Record new arrivals even when nobody has the dashboard open.
+    while True:
+        await asyncio.sleep(60)
+        try:
+            await asyncio.to_thread(fleet.report, analyse=True)
+        except Exception:
+            logger.exception('Fleet update unavailable')
+        await asyncio.sleep(3540)
+
 @asynccontextmanager
 async def lifespan(app):
     if config.LIVE_ENABLED and config.AISSTREAM_API_KEY:track_task(ais.run(on_ais))
     track_task(verify_providers())
     track_task(route_forecasts.run())
+    fleet.stop.clear()
+    track_task(update_fleet())
     yield
+    fleet.stop.set()
     route_forecasts.stop()
     for task in list(background_tasks):task.cancel()
     await asyncio.gather(*background_tasks,return_exceptions=True)
@@ -127,6 +147,7 @@ def bootstrap():
     return {'providers':providers(),'stats':{'live_vessels':sum(x['provenance']=='LIVE' for x in v),'vessels':len(v),'ports':len(p),
         **storage.impact_summary(),'recorded_ais_observations':storage.ais_count()},
         'ports':p,'vessels':v[:1000],'marine':current_marine_samples(),'agents':agent_states(),
+        'vessel_profiles':[profile.describe() for profile in PROFILES.values()],
         'scenarios':{'routes':route_scenarios(p)},
         'recent_missions':storage.mission_summaries(10)['missions'],
         'notice':'Route estimates require human review.'}
@@ -136,6 +157,51 @@ def provider_status():return providers()
 
 @app.get('/api/routes/forecast-status')
 def route_forecast_status():return route_forecasts.status()
+
+def fleet_report(day, analyse):
+    try:
+        return fleet.report(day, analyse=analyse)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+@app.get('/api/fleet/impact')
+def daily_fleet(day:date | None=None):
+    return fleet_report(day, False)
+
+@app.post('/api/fleet/analyse')
+def analyse_fleet(day:date | None=None):
+    return fleet_report(day, True)
+
+@app.get('/api/fleet/port-pairs')
+def port_pair_estimates():
+    return port_pairs.report()
+
+@app.post('/api/fleet/port-pairs')
+def refresh_port_pairs(request:Request):
+    origin = request.headers.get('origin')
+    if origin and origin.rstrip('/') != str(request.base_url).rstrip('/'):
+        raise HTTPException(403, 'Refresh port calls from the project website.')
+    port_pairs.start()
+    return port_pairs.report()
+
+@app.post('/api/fleet/import')
+async def import_fleet(request:Request, source:str=Query(min_length=3,max_length=90)):
+    # A same-origin local upload can only add positions to the fleet archive.
+    # No paths, URLs or client-calculated savings are accepted.
+    origin = request.headers.get('origin')
+    if origin and origin.rstrip('/') != str(request.base_url).rstrip('/'):
+        raise HTTPException(403, 'Import positions from the project website.')
+    if request.headers.get('content-type','').split(';')[0].lower() != 'text/csv':
+        raise HTTPException(415,'Upload a CSV of historical positions.')
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw)+len(chunk)>MAX_BYTES:
+            raise HTTPException(413,'Choose a CSV up to 20 MB.')
+        raw.extend(chunk)
+    try:
+        return await asyncio.to_thread(import_positions,raw,source)
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
 
 @app.get('/api/agents')
 def agents():return agent_states()
@@ -187,18 +253,81 @@ async def persist_and_publish(mission):
     await manager.broadcast('mission',{'id':mission['id'],'type':mission['type'],'created_at':mission.get('created_at')})
     return mission
 
-def route_workflow(request):
+def route_ports(request):
     ports=records('ports');origin=next((p for p in ports if str(p['id'])==request.origin_id),None);destination=next((p for p in ports if str(p['id'])==request.destination_id),None)
     if not origin or not destination:raise HTTPException(422,'Origin or destination port is not present in the real port cache.')
+    return origin,destination
+
+def route_workflow(request):
+    origin,destination=route_ports(request)
     workflow=Workflow('route','NEW_SHIPPING_MISSION')
     snapshot=route_forecasts.snapshot()
     marine=snapshot['marine'];weather=snapshot['weather']
     workflow.timed_record('environment','Loaded current, wave and wind forecasts for voyage-time evaluation.',lambda:{'marine_samples':len(marine),'wind_samples':len(weather),'provenance':'MODEL FORECAST'})
     try:
-        result=workflow.run('green_route','Compared baseline and optimal candidates at equal cruise speed using route-area forecasts and several arrival-time alternatives.',optimize_route,origin,destination,marine,request.speed_knots,request.reference_fuel_tpd,request.safety_buffer_km,planned_at=request.planned_at,weather=weather,forecast_loader=route_forecasts.for_corridor,forecast_enricher=route_forecasts.fill_gaps)
+        result=workflow.run('green_route','Compared baseline and optimal candidates at equal cruise speed using route-area forecasts and several arrival-time alternatives.',
+            optimize_route,origin,destination,marine,request.speed_knots,request.reference_fuel_tpd,request.safety_buffer_km,
+            planned_at=request.planned_at,weather=weather,forecast_loader=route_forecasts.for_corridor,
+            forecast_enricher=route_forecasts.fill_gaps,recorded_forecast_loader=route_forecasts.for_recorded_paths,
+            departure_window_hours=request.departure_window_hours,waiting_fuel_tpd=request.waiting_fuel_tpd,
+            vessel_profile_id=request.vessel_profile_id)
     except RouteUnavailable as exc:raise HTTPException(422,str(exc)) from exc
     workflow.timed_record('skeptic','Recorded forecast coverage, equal-speed comparison and uncalibrated model limitations.',lambda:{'land_intersections':result['optimized']['land_intersections'],'navigational_certification':False,'same_speed':result['baseline']['speed_knots']==result['optimized']['speed_knots'],'evidence':result['evidence'],'savings_derived_from_engine':True})
     return workflow.finish(result)
+
+
+def compare_vessels(request):
+    """Run independent searches against one shared departure and forecast field.
+
+    This preview must not replace a saved passage in the mission impact totals.
+    The first search loads the corridor (or all eligible AIS tracks) and may
+    repair coverage. Freeze that final snapshot for the remaining searches.
+    """
+    origin, destination = route_ports(request)
+    departure = utc_time(request.planned_at)
+    regional = route_forecasts.snapshot()
+    shared = None
+
+    def corridor(coordinates, land):
+        nonlocal shared
+        if shared is None:
+            shared = route_forecasts.for_corridor(coordinates, land)
+        return shared
+
+    def recorded(paths, land):
+        nonlocal shared
+        if shared is None:
+            shared = route_forecasts.for_recorded_paths(paths, land)
+        return shared
+
+    def repair(*args, **kwargs):
+        nonlocal shared
+        shared = route_forecasts.fill_gaps(*args, **kwargs)
+        return shared
+
+    searches = []
+    for profile in PROFILES.values():
+        try:
+            search = optimize_route(
+                origin, destination, regional['marine'], request.speed_knots,
+                profile.reference_tpd, request.safety_buffer_km, planned_at=departure,
+                weather=regional['weather'], vessel_profile_id=profile.id,
+                forecast_loader=corridor, recorded_forecast_loader=recorded,
+                forecast_enricher=repair if not searches else None, defer_comparison=True)
+        except RouteUnavailable as exc:
+            raise HTTPException(422, f'{profile.name} · {exc}') from exc
+        searches.append(search)
+    return {'routes': compare_searches(searches)}
+
+
+@app.post('/api/routes/compare-vessels')
+async def compare_vessels_endpoint(request: VesselComparisonRequest):
+    try:
+        return await route_requests.run(
+            ('compare-vessels', request.model_dump_json()),
+            lambda: asyncio.to_thread(compare_vessels, request))
+    except RouteBusy as exc:
+        raise HTTPException(429, str(exc), headers={'Retry-After':'10'}) from exc
 
 @app.post('/api/routes/optimize')
 async def route_endpoint(request:RouteRequest):

@@ -4,4 +4,5 @@ PyYAML>=6.0
 geopandas>=1.0
 shapely>=2.0
 numpy>=1.26
+rasterio>=1.4,<2
 zstandard>=0.22

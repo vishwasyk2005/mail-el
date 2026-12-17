@@ -19,6 +19,17 @@ test('route requests preserve the same-origin production-compatible API URL and 
   assert.deepEqual(await api('routes/optimize', payload), {id: 'route-ok', savings: {fuel_t: 0}});
 });
 
+test('vessel comparison makes one same-speed request with time for all searches', async () => {
+  const payload={origin_id:'mangaluru',destination_id:'kochi',speed_knots:12};
+  globalThis.setTimeout=(_,ms)=>{assert.ok(ms>=3*210_000 && ms<660_000); return 0;};
+  globalThis.fetch=async(url,options)=>{
+    assert.equal(url,'/api/routes/compare-vessels');
+    assert.deepEqual(JSON.parse(options.body),payload);
+    return Response.json({routes:[1,2,3]});
+  };
+  assert.deepEqual(await api('routes/compare-vessels',payload),{routes:[1,2,3]});
+});
+
 test('unsupported routes retain the backend explanation', async () => {
   globalThis.fetch = async () => Response.json({detail: 'The downloaded routing coastline covers the Indian Ocean region only.'}, {status: 422});
   await assert.rejects(api('routes/optimize', {}), /Indian Ocean region only/);
@@ -59,7 +70,7 @@ test('a stopped backend gives a connection explanation', async () => {
 
 test('long route requests abort before the extended rewrite proxy deadline', async () => {
   globalThis.setTimeout = (callback, milliseconds) => {
-    assert.ok(milliseconds > 30_000 && milliseconds < 180_000);
+    assert.ok(milliseconds >= 210_000 && milliseconds < 240_000);
     callback();
     return 0;
   };

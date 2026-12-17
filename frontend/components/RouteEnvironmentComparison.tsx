@@ -22,7 +22,9 @@ export default function RouteEnvironmentComparison({baseline,optimal}:{baseline:
    </tr>)}</tbody>
   </table>
   <p>Currents show the water’s speed. Helpful current push is the part along the ship’s course: positive helps, negative opposes.</p>
-  <p>Values are distance-weighted averages over available forecasts. Wave period is provided for context; the fuel model does not yet use it.</p>
+  <p>Values are distance-weighted averages over available forecasts. {baseline?.peak_engine_kw!=null
+    ?'Wave period affects the hull response on each segment.'
+    :'This calculation uses wave period for context only.'}</p>
   {olderResult&&<p className="route-environment-refresh">This saved calculation lacks some ocean-condition values. Recalculate the passage to fill them.</p>}
   <small>— means data unavailable.</small>
  </section>;

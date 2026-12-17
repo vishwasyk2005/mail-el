@@ -11,6 +11,20 @@ logger=logging.getLogger(__name__)
 # Include the Andaman and Nicobar ports as well as the mainland coast.
 INDIAN_PORT_BOUNDS = [[[5, 60], [26, 95]]]
 
+def enrich_position(message, ship_types):
+    """Type 5 is a separate AIS transmission. Never treat it as a position."""
+    static = message.get('Message', {}).get('ShipStaticData')
+    if static:
+        key = str(message.get('MetaData', {}).get('MMSI') or static.get('UserID') or '')
+        code = str(static.get('Type') or '')
+        if len(key) == 9 and key.isdigit() and len(code) == 2 and code.isdigit():
+            ship_types[key] = code
+        return None
+    position = normalize_position(message)
+    if position and position['mmsi'] in ship_types:
+        position['type'] = ship_types[position['mmsi']]
+    return position
+
 def normalize_position(message):
     report=message.get('Message',{}).get('PositionReport')
     metadata=message.get('MetaData',{})
@@ -51,7 +65,8 @@ class AISStreamProvider:
             try:
                 self.state.update(status='CONNECTING',detail='Connecting to AISStream regional feed.')
                 async with websockets.connect('wss://stream.aisstream.io/v0/stream',open_timeout=15,ping_interval=20,ping_timeout=20) as socket:
-                    await socket.send(json.dumps({'APIKey':self.key,'BoundingBoxes':INDIAN_PORT_BOUNDS,'FilterMessageTypes':['PositionReport']}))
+                    ship_types = {}
+                    await socket.send(json.dumps({'APIKey':self.key,'BoundingBoxes':INDIAN_PORT_BOUNDS,'FilterMessageTypes':['PositionReport','ShipStaticData']}))
                     self.state.update(status='CONNECTED · WAITING',detail='Socket connected; no received positions yet.')
                     while True:
                         try:
@@ -63,7 +78,7 @@ class AISStreamProvider:
                         if message.get('error') or message.get('Error'):
                             self.state.update(status='AUTHENTICATION FAILED',detail='AISStream rejected the subscription. Verify the key in .env.')
                             return
-                        observation=normalize_position(message)
+                        observation=enrich_position(message, ship_types)
                         if observation:
                             await asyncio.to_thread(record_ais,observation)
                             filename=DATA/'raw'/f"live_ais_recording_{datetime.now(timezone.utc):%Y%m%d}.jsonl"

@@ -76,6 +76,22 @@ def test_route_corridor_is_cached_and_returns_immutable_combined_snapshot(tmp_pa
     assert first['metadata']['snapshot_id']
 
 
+def test_recorded_paths_use_one_shared_download_without_sampling_between_separate_tracks(tmp_path):
+    calls = []
+    fresh = bundle()
+    def download(points, **kwargs):
+        calls.append(points)
+        return {key:fresh[key] for key in ('marine','weather')}, fresh['metadata']
+    service_ = service(tmp_path, download)
+    paths = [[[70,10],[71,10]], [[70,14],[71,14]]]
+    snapshot = service_.for_recorded_paths(paths)
+    service_.for_recorded_paths(paths[::-1])
+    assert len(calls) == 1
+    expected = set().union(*(corridor_points(path)[0] for path in paths))
+    assert set(calls[0]) == expected
+    assert snapshot['metadata']['corridor_status'] == 'AVAILABLE'
+
+
 def test_failed_or_busy_corridor_download_keeps_regional_data(tmp_path):
     def download(*args, **kwargs):
         raise RuntimeError('Provider down')

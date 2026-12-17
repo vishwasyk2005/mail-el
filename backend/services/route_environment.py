@@ -4,6 +4,7 @@ Open-Meteo currents point towards their bearing; waves and wind report the
 direction they come from. Interpolation is in vectors for directional fields.
 """
 from bisect import bisect_left
+from backend.models.wave_resistance import usable_waves
 from collections import OrderedDict
 from datetime import timedelta
 import math
@@ -21,8 +22,9 @@ def _time(value):
         return None
 
 
-def _selected_time(sample, requested):
-    times = [(i, _time(t)) for i, t in enumerate((sample.get('hourly') or {}).get('time', []))]
+def _selected_time(sample, requested, indexed_times=None):
+    times = indexed_times if indexed_times is not None else [
+        (i, _time(t)) for i, t in enumerate((sample.get('hourly') or {}).get('time', []))]
     times = [(i, t) for i, t in times if t is not None]
     if times:
         first, last = min(t for _, t in times), max(t for _, t in times)
@@ -38,11 +40,11 @@ def _selected_time(sample, requested):
     return None, timestamp, timestamp, timestamp, status
 
 
-def select_wind_forecast(sample, planned_at=None, *, evaluated_at=None):
+def select_wind_forecast(sample, planned_at=None, *, evaluated_at=None, _indexed_times=None):
     """Select observed model wind at valid time; hourly nulls and expiry stay absent."""
     requested = utc_time(planned_at)
     now = utc_time(evaluated_at)
-    index, selected, first, last, status = _selected_time(sample, requested)
+    index, selected, first, last, status = _selected_time(sample, requested, _indexed_times)
     result = {'wind_speed_ms': None, 'wind_direction': None, 'wind_available': False,
               'forecast_status': status or 'MISSING_VALUES', 'requested_time': iso(requested),
               'observation_time': None, 'observation_age_hours': None,
@@ -118,7 +120,16 @@ class _Samples:
                    'EXPIRED' if offset > 3 else 'NOT_YET_AVAILABLE' if offset < -3 else 'AVAILABLE')
         cache_key = (index, key)
         if cache_key not in self.cache:
-            selected = self.selector(self.samples[index], requested)
+            # The nearest slot is already known. Keep both original endpoints
+            # for expiry checks without reparsing ten days per visited hour.
+            if times:
+                relevant = [times[0], times[-1]]
+                if key[0] == 'HOURLY':
+                    relevant.insert(1, (chosen,original_index))
+                selected = self.selector(self.samples[index], requested,
+                                         _indexed_times=[(i,t) for t,i in relevant])
+            else:
+                selected = self.selector(self.samples[index], requested)
             selected = {**selected, 'downloaded_at': self.samples[index].get('downloaded_at')}
             if key == ('SNAPSHOT', 'AVAILABLE'):
                 timestamp = _time(self.samples[index].get('timestamp'))
@@ -174,7 +185,8 @@ class RouteEnvironment:
     The maximum radius is an explicit spatial limit, not a promise that sparse
     model interpolation resolves coastal jets, islands, or local sea states.
     """
-    def __init__(self, marine, weather=None, max_distance_km=300):
+    def __init__(self, marine, weather=None, max_distance_km=300, require_wave_parameters=False):
+        self.require_wave_parameters = require_wave_parameters
         self.max_distance_km = max_distance_km
         self.marine = _Samples(marine, select_forecast)
         self.weather = _Samples(weather, select_wind_forecast)
@@ -210,6 +222,10 @@ class RouteEnvironment:
             selected, counts = [], {flag: 0 for flag in flags}
             for distance, index in points:
                 value = source.selected(index, requested)
+                if self.require_wave_parameters and value.get('waves_available') and not usable_waves(
+                        value.get('wave_height'), value.get('wave_period'), value.get('wave_direction')):
+                    # Keep currents, and keep looking for a complete wave sample.
+                    value = {**value, 'waves_available': False}
                 selected.append((distance, value))
                 for flag in flags:
                     counts[flag] += bool(value.get(flag))

@@ -1,0 +1,1207 @@
+{
+  "destination": "Port Blair",
+  "departure": "2026-12-12T06:00:00Z",
+  "speed_knots": 12,
+  "reference_tpd": 20,
+  "radius_km": 100,
+  "grid_sha256": "d715cb4bc8802b51b08fff2304f2001fed83b5d3beb980af4c7b9df7c4eddfce",
+  "model_summary": {
+    "marine": {
+      "model_sample_hours": {
+        "Météo-France Wave": 69984,
+        "ECMWF WAM": 78240,
+        "NOAA GFS Wave": 78480,
+        "Météo-France currents": 70200
+      },
+      "overlap_sample_hours": 78456,
+      "mean_range": 0.196,
+      "unit": "m"
+    },
+    "weather": {
+      "model_sample_hours": {
+        "ECMWF IFS": 86400,
+        "NOAA GFS": 86400
+      },
+      "overlap_sample_hours": 86400,
+      "mean_range": 1.106,
+      "unit": "m/s"
+    }
+  },
+  "samples": {
+    "marine": 360,
+    "weather": 360
+  },
+  "basis": "Paired scheduled departures only. All supported baselines are estimated using historical traffic. Fuel is modelled. No timing credit.",
+  "before": "Shortened baseline connectors",
+  "restored": "Original traffic-weighted baseline connectors. Shortened connections remain eligible in the search.",
+  "detailed_checks": [
+    {
+      "port": "Mangaluru",
+      "before": {
+        "baseline_t": 113.6114,
+        "optimized_t": 113.2915,
+        "saved_t": 0.3199,
+        "route_pct": 0.28,
+        "baseline_nm": 1427.86,
+        "optimized_nm": 1426.274,
+        "search_limits": [
+          "The lateral search reached its six-second limit."
+        ],
+        "complete": true
+      },
+      "restored": {
+        "baseline_t": 114.2144,
+        "optimized_t": 113.2915,
+        "saved_t": 0.9229,
+        "route_pct": 0.81,
+        "baseline_nm": 1435.281,
+        "optimized_nm": 1426.274,
+        "search_limits": [
+          "The lateral search reached its six-second limit."
+        ],
+        "complete": true
+      },
+      "departure_point": [
+        74.77155555555555,
+        12.918388888888888
+      ],
+      "arrival_point": [
+        92.7765,
+        11.676
+      ],
+      "forecast_sha256": {
+        "regional": "920252a4d6f2dd7d9ab5c1a42d4ec5d3aef37162ecadba44868743b338917044",
+        "corridor": "4e9fcd2f26e4658f6e3d204526b0196ce5aa9f7e2c15639e079c1bc5939dea13"
+      },
+      "matches_original_baseline": true,
+      "prior_baseline_available_to_optimizer": true,
+      "unchanged_optimal_geometry": true,
+      "baseline_shortcut_km": 13.743
+    },
+    {
+      "port": "Chennai",
+      "before": {
+        "baseline_t": 57.7621,
+        "optimized_t": 57.6302,
+        "saved_t": 0.1319,
+        "route_pct": 0.23,
+        "baseline_nm": 760.01,
+        "optimized_nm": 759.83,
+        "search_limits": [],
+        "complete": true
+      },
+      "restored": {
+        "baseline_t": 58.9256,
+        "optimized_t": 57.6302,
+        "saved_t": 1.2954,
+        "route_pct": 2.2,
+        "baseline_nm": 775.926,
+        "optimized_nm": 759.83,
+        "search_limits": [],
+        "complete": true
+      },
+      "departure_point": [
+        80.31268637708814,
+        13.08782303314973
+      ],
+      "arrival_point": [
+        92.7765,
+        11.676
+      ],
+      "forecast_sha256": {
+        "regional": "920252a4d6f2dd7d9ab5c1a42d4ec5d3aef37162ecadba44868743b338917044",
+        "corridor": "de144211fcfbbc8f7adbd20081c2709aace9e1ec3379fe39e11ea89b53c3415a"
+      },
+      "matches_original_baseline": true,
+      "prior_baseline_available_to_optimizer": true,
+      "unchanged_optimal_geometry": true,
+      "baseline_shortcut_km": 29.476
+    }
+  ],
+  "cases": [
+    {
+      "id": "mangaluru",
+      "port": "Mangaluru",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 113.4156,
+        "optimized_t": 113.0847,
+        "saved_t": 0.3308,
+        "route_pct": 0.29,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 113.9423,
+        "optimized_t": 113.0847,
+        "saved_t": 0.8576,
+        "route_pct": 0.75,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.5267,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.75
+    },
+    {
+      "id": "chennai",
+      "port": "Chennai",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 57.7127,
+        "optimized_t": 57.5984,
+        "saved_t": 0.1142,
+        "route_pct": 0.2,
+        "search_limited": true
+      },
+      "restored": {
+        "baseline_t": 58.8824,
+        "optimized_t": 57.5984,
+        "saved_t": 1.2839,
+        "route_pct": 2.18,
+        "search_limited": false
+      },
+      "baseline_change_t": 1.1697,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 2.18
+    },
+    {
+      "id": "kochi",
+      "port": "Kochi",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 99.5958,
+        "optimized_t": 98.6566,
+        "saved_t": 0.9392,
+        "route_pct": 0.94,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 99.83,
+        "optimized_t": 98.6566,
+        "saved_t": 1.1733,
+        "route_pct": 1.18,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.2342,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.18
+    },
+    {
+      "id": "visakhapatnam-1730089189",
+      "port": "Visakhapatnam",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 52.4857,
+        "optimized_t": 51.8461,
+        "saved_t": 0.6396,
+        "route_pct": 1.22,
+        "search_limited": true
+      },
+      "restored": {
+        "baseline_t": 52.7408,
+        "optimized_t": 51.8461,
+        "saved_t": 0.8947,
+        "route_pct": 1.7,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.2551,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.7
+    },
+    {
+      "id": "mumbai",
+      "port": "Mumbai",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 141.1075,
+        "optimized_t": 139.8489,
+        "saved_t": 1.2585,
+        "route_pct": 0.89,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 141.7281,
+        "optimized_t": 139.8489,
+        "saved_t": 1.8792,
+        "route_pct": 1.33,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.6206,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.33
+    },
+    {
+      "id": "kolkata",
+      "port": "Kolkata",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 46.9666,
+        "optimized_t": 46.7351,
+        "saved_t": 0.2315,
+        "route_pct": 0.49,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 47.4887,
+        "optimized_t": 46.7351,
+        "saved_t": 0.7536,
+        "route_pct": 1.59,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.5221,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.59
+    },
+    {
+      "id": "alleppey-1730087493",
+      "port": "Alleppey",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 94.4374,
+        "optimized_t": 93.51,
+        "saved_t": 0.9273,
+        "route_pct": 0.98,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 94.6758,
+        "optimized_t": 93.2215,
+        "saved_t": 1.4543,
+        "route_pct": 1.54,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.2384,
+      "optimal_change_t": -0.2885,
+      "restored_pct_holding_previous_optimal": 1.23,
+      "recheck": {
+        "baseline_t": 94.6758,
+        "optimized_t": 93.2215,
+        "saved_t": 1.4543,
+        "route_pct": 1.54,
+        "search_limited": false
+      }
+    },
+    {
+      "id": "kakinada-1730087495",
+      "port": "Kakinada",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 54.2437,
+        "optimized_t": 53.9358,
+        "saved_t": 0.3079,
+        "route_pct": 0.57,
+        "search_limited": true
+      },
+      "restored": {
+        "baseline_t": 54.4627,
+        "optimized_t": 53.9358,
+        "saved_t": 0.5269,
+        "route_pct": 0.97,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.219,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.97
+    },
+    {
+      "id": "tuticorin-1730087497",
+      "port": "Tuticorin",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 86.3657,
+        "optimized_t": 85.4753,
+        "saved_t": 0.8904,
+        "route_pct": 1.03,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 86.4893,
+        "optimized_t": 85.4753,
+        "saved_t": 1.014,
+        "route_pct": 1.17,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.1236,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.17
+    },
+    {
+      "id": "porbandar-1730088089",
+      "port": "Porbandar",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 157.8309,
+        "optimized_t": 156.1465,
+        "saved_t": 1.6844,
+        "route_pct": 1.07,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 158.277,
+        "optimized_t": 155.9975,
+        "saved_t": 2.2795,
+        "route_pct": 1.44,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.4461,
+      "optimal_change_t": -0.149,
+      "restored_pct_holding_previous_optimal": 1.35,
+      "recheck": {
+        "baseline_t": 158.277,
+        "optimized_t": 155.9975,
+        "saved_t": 2.2795,
+        "route_pct": 1.44,
+        "search_limited": true
+      }
+    },
+    {
+      "id": "ratnagiri-1730088091",
+      "port": "Ratnagiri",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 133.6301,
+        "optimized_t": 132.8783,
+        "saved_t": 0.7518,
+        "route_pct": 0.56,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 134.4384,
+        "optimized_t": 132.8783,
+        "saved_t": 1.5602,
+        "route_pct": 1.16,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.8083,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.16
+    },
+    {
+      "id": "jawaharlal-nehru-port-1730088461",
+      "port": "Jawaharlal Nehru Port",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 141.4483,
+        "optimized_t": 140.7404,
+        "saved_t": 0.7079,
+        "route_pct": 0.5,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 142.4086,
+        "optimized_t": 140.7404,
+        "saved_t": 1.6682,
+        "route_pct": 1.17,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.9603,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.17
+    },
+    {
+      "id": "kandla-1730088745",
+      "port": "Kandla",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 169.719,
+        "optimized_t": 167.7216,
+        "saved_t": 1.9974,
+        "route_pct": 1.18,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 170.2653,
+        "optimized_t": 167.7216,
+        "saved_t": 2.5437,
+        "route_pct": 1.49,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.5463,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.49
+    },
+    {
+      "id": "pondicherry-1730088749",
+      "port": "Pondicherry",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 59.6765,
+        "optimized_t": 59.3584,
+        "saved_t": 0.318,
+        "route_pct": 0.53,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 60.2081,
+        "optimized_t": 59.3584,
+        "saved_t": 0.8497,
+        "route_pct": 1.41,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.5316,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.41
+    },
+    {
+      "id": "bhavnagar-1730089187",
+      "port": "Bhavnagar",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 154.0412,
+        "optimized_t": 153.5675,
+        "saved_t": 0.4737,
+        "route_pct": 0.31,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 155.3609,
+        "optimized_t": 153.5675,
+        "saved_t": 1.7934,
+        "route_pct": 1.15,
+        "search_limited": true
+      },
+      "baseline_change_t": 1.3197,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.15
+    },
+    {
+      "id": "nga-11",
+      "port": "Gopalpur",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 48.8386,
+        "optimized_t": 48.7445,
+        "saved_t": 0.094,
+        "route_pct": 0.19,
+        "search_limited": true
+      },
+      "restored": {
+        "baseline_t": 48.8924,
+        "optimized_t": 48.7445,
+        "saved_t": 0.1479,
+        "route_pct": 0.3,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.0538,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.3
+    },
+    {
+      "id": "nga-300",
+      "port": "Magdalla",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 150.829,
+        "optimized_t": 150.2333,
+        "saved_t": 0.5957,
+        "route_pct": 0.39,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 151.836,
+        "optimized_t": 150.2333,
+        "saved_t": 1.6027,
+        "route_pct": 1.06,
+        "search_limited": true
+      },
+      "baseline_change_t": 1.007,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.06
+    },
+    {
+      "id": "nga-301",
+      "port": "Hazira",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 150.0082,
+        "optimized_t": 149.4594,
+        "saved_t": 0.5488,
+        "route_pct": 0.37,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 151.1813,
+        "optimized_t": 149.4594,
+        "saved_t": 1.7219,
+        "route_pct": 1.14,
+        "search_limited": true
+      },
+      "baseline_change_t": 1.1731,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.14
+    },
+    {
+      "id": "nga-306",
+      "port": "Trivandrum",
+      "coast": "West",
+      "status": "UNAVAILABLE",
+      "reason": "The Trivandrum catalogue entry is the inactive Valiyathura pier. The Kerala Maritime Board lists no cargo anchorage here."
+    },
+    {
+      "id": "nga-742",
+      "port": "Kamarajar Port",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 57.3756,
+        "optimized_t": 57.2943,
+        "saved_t": 0.0813,
+        "route_pct": 0.14,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 58.6026,
+        "optimized_t": 57.2943,
+        "saved_t": 1.3084,
+        "route_pct": 2.23,
+        "search_limited": false
+      },
+      "baseline_change_t": 1.227,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 2.23
+    },
+    {
+      "id": "nga-744",
+      "port": "Sikka",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 166.3345,
+        "optimized_t": 165.1527,
+        "saved_t": 1.1818,
+        "route_pct": 0.71,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 166.7015,
+        "optimized_t": 165.1527,
+        "saved_t": 1.5488,
+        "route_pct": 0.93,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.367,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.93
+    },
+    {
+      "id": "nga-745",
+      "port": "Mundra",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 165.7266,
+        "optimized_t": 164.1013,
+        "saved_t": 1.6253,
+        "route_pct": 0.98,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 166.0405,
+        "optimized_t": 164.1013,
+        "saved_t": 1.9392,
+        "route_pct": 1.17,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.3139,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.17
+    },
+    {
+      "id": "nga-746",
+      "port": "Dahej",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 152.6537,
+        "optimized_t": 152.1354,
+        "saved_t": 0.5183,
+        "route_pct": 0.34,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 153.7489,
+        "optimized_t": 152.1354,
+        "saved_t": 1.6135,
+        "route_pct": 1.05,
+        "search_limited": true
+      },
+      "baseline_change_t": 1.0952,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.05
+    },
+    {
+      "id": "nga-980",
+      "port": "Pipavav Bandar",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 151.1807,
+        "optimized_t": 150.4248,
+        "saved_t": 0.756,
+        "route_pct": 0.5,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 152.1611,
+        "optimized_t": 150.4248,
+        "saved_t": 1.7364,
+        "route_pct": 1.14,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.9804,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.14
+    },
+    {
+      "id": "nga-1004",
+      "port": "Nagappattinam",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 61.0148,
+        "optimized_t": 60.7035,
+        "saved_t": 0.3114,
+        "route_pct": 0.51,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 61.2149,
+        "optimized_t": 60.7035,
+        "saved_t": 0.5114,
+        "route_pct": 0.84,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.2001,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.84
+    },
+    {
+      "id": "nga-1005",
+      "port": "Cuddalore",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 60.4633,
+        "optimized_t": 60.1098,
+        "saved_t": 0.3535,
+        "route_pct": 0.58,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 60.9042,
+        "optimized_t": 60.1098,
+        "saved_t": 0.7944,
+        "route_pct": 1.3,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.4409,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.3
+    },
+    {
+      "id": "nga-1008",
+      "port": "Machilipatnam",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 57.0275,
+        "optimized_t": 55.7139,
+        "saved_t": 1.3136,
+        "route_pct": 2.3,
+        "search_limited": true
+      },
+      "restored": {
+        "baseline_t": 57.1536,
+        "optimized_t": 55.7139,
+        "saved_t": 1.4398,
+        "route_pct": 2.52,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.1261,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 2.52,
+      "recheck": {
+        "baseline_t": 57.1536,
+        "optimized_t": 55.7139,
+        "saved_t": 1.4398,
+        "route_pct": 2.52,
+        "search_limited": true
+      }
+    },
+    {
+      "id": "nga-1011",
+      "port": "Paradip",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 47.6834,
+        "optimized_t": 47.4288,
+        "saved_t": 0.2546,
+        "route_pct": 0.53,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 47.817,
+        "optimized_t": 47.4288,
+        "saved_t": 0.3882,
+        "route_pct": 0.81,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.1336,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.81
+    },
+    {
+      "id": "nga-1124",
+      "port": "Haldia Port",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 51.2614,
+        "optimized_t": 50.8403,
+        "saved_t": 0.421,
+        "route_pct": 0.82,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 51.8156,
+        "optimized_t": 50.8403,
+        "saved_t": 0.9752,
+        "route_pct": 1.88,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.5542,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.88
+    },
+    {
+      "id": "nga-1429",
+      "port": "Mandvi",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 165.1096,
+        "optimized_t": 163.5355,
+        "saved_t": 1.5741,
+        "route_pct": 0.95,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 165.3487,
+        "optimized_t": 163.7598,
+        "saved_t": 1.5889,
+        "route_pct": 0.96,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.2391,
+      "optimal_change_t": 0.2243,
+      "restored_pct_holding_previous_optimal": 1.1,
+      "recheck": {
+        "baseline_t": 165.3487,
+        "optimized_t": 163.5355,
+        "saved_t": 1.8133,
+        "route_pct": 1.1,
+        "search_limited": true
+      }
+    },
+    {
+      "id": "nga-1430",
+      "port": "Okha",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 164.961,
+        "optimized_t": 163.5577,
+        "saved_t": 1.4033,
+        "route_pct": 0.85,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 165.4571,
+        "optimized_t": 163.5577,
+        "saved_t": 1.8994,
+        "route_pct": 1.15,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.4961,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.15
+    },
+    {
+      "id": "nga-1562",
+      "port": "Veraval",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 152.8401,
+        "optimized_t": 151.5322,
+        "saved_t": 1.308,
+        "route_pct": 0.86,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 153.4931,
+        "optimized_t": 151.5322,
+        "saved_t": 1.961,
+        "route_pct": 1.28,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.653,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.28
+    },
+    {
+      "id": "nga-1564",
+      "port": "Mumbai (Bombay)",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 141.1027,
+        "optimized_t": 140.6082,
+        "saved_t": 0.4945,
+        "route_pct": 0.35,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 141.8165,
+        "optimized_t": 140.6082,
+        "saved_t": 1.2083,
+        "route_pct": 0.85,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.7138,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.85
+    },
+    {
+      "id": "nga-1566",
+      "port": "Marmagao",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 127.0765,
+        "optimized_t": 126.4777,
+        "saved_t": 0.5987,
+        "route_pct": 0.47,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 127.752,
+        "optimized_t": 126.4777,
+        "saved_t": 1.2742,
+        "route_pct": 1.0,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.6755,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.0
+    },
+    {
+      "id": "karwar",
+      "port": "Karwar",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 124.3957,
+        "optimized_t": 123.7958,
+        "saved_t": 0.5999,
+        "route_pct": 0.48,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 125.0223,
+        "optimized_t": 123.7958,
+        "saved_t": 1.2265,
+        "route_pct": 0.98,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.6266,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.98
+    },
+    {
+      "id": "nga-1568",
+      "port": "Azhikal (Azhikkal)",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 107.9347,
+        "optimized_t": 107.5728,
+        "saved_t": 0.3619,
+        "route_pct": 0.34,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 108.284,
+        "optimized_t": 107.5728,
+        "saved_t": 0.7112,
+        "route_pct": 0.66,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.3493,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.66
+    },
+    {
+      "id": "nga-1569",
+      "port": "Calicut (Kozhikode)",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 104.529,
+        "optimized_t": 104.0278,
+        "saved_t": 0.5012,
+        "route_pct": 0.48,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 104.7846,
+        "optimized_t": 104.0278,
+        "saved_t": 0.7568,
+        "route_pct": 0.72,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.2556,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.72
+    },
+    {
+      "id": "nga-1570",
+      "port": "Beypore",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 104.1393,
+        "optimized_t": 103.5726,
+        "saved_t": 0.5667,
+        "route_pct": 0.54,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 104.3886,
+        "optimized_t": 103.5726,
+        "saved_t": 0.816,
+        "route_pct": 0.78,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.2493,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.78
+    },
+    {
+      "id": "nga-1572",
+      "port": "Quilon (Kollam)",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 91.0882,
+        "optimized_t": 90.3504,
+        "saved_t": 0.7378,
+        "route_pct": 0.81,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 91.3937,
+        "optimized_t": 90.3504,
+        "saved_t": 1.0433,
+        "route_pct": 1.14,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.3055,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.14
+    },
+    {
+      "id": "nga-1573",
+      "port": "Kolachel",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 87.0148,
+        "optimized_t": 86.5298,
+        "saved_t": 0.4851,
+        "route_pct": 0.56,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 87.2292,
+        "optimized_t": 86.5298,
+        "saved_t": 0.6995,
+        "route_pct": 0.8,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.2144,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.8
+    },
+    {
+      "id": "nga-1904",
+      "port": "Belekeri",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 122.0691,
+        "optimized_t": 121.6183,
+        "saved_t": 0.4508,
+        "route_pct": 0.37,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 122.7021,
+        "optimized_t": 121.6183,
+        "saved_t": 1.0838,
+        "route_pct": 0.88,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.633,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.88
+    },
+    {
+      "id": "nga-1905",
+      "port": "Panaji",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 126.5313,
+        "optimized_t": 125.9659,
+        "saved_t": 0.5654,
+        "route_pct": 0.45,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 127.1869,
+        "optimized_t": 125.9659,
+        "saved_t": 1.2211,
+        "route_pct": 0.96,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.6556,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.96
+    },
+    {
+      "id": "nga-1906",
+      "port": "Vadinar Terminal",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 165.9352,
+        "optimized_t": 164.6057,
+        "saved_t": 1.3295,
+        "route_pct": 0.8,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 166.2243,
+        "optimized_t": 164.2726,
+        "saved_t": 1.9517,
+        "route_pct": 1.17,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.2891,
+      "optimal_change_t": -0.3331,
+      "restored_pct_holding_previous_optimal": 0.97,
+      "recheck": {
+        "baseline_t": 166.2243,
+        "optimized_t": 164.2726,
+        "saved_t": 1.9517,
+        "route_pct": 1.17,
+        "search_limited": true
+      }
+    },
+    {
+      "id": "nga-2386",
+      "port": "Karaikal Port",
+      "coast": "East",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 61.018,
+        "optimized_t": 60.6299,
+        "saved_t": 0.388,
+        "route_pct": 0.64,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 61.0903,
+        "optimized_t": 60.6299,
+        "saved_t": 0.4604,
+        "route_pct": 0.75,
+        "search_limited": false
+      },
+      "baseline_change_t": 0.0723,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 0.75
+    },
+    {
+      "id": "nga-3291",
+      "port": "Bedi",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 167.5299,
+        "optimized_t": 165.6901,
+        "saved_t": 1.8399,
+        "route_pct": 1.1,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 167.914,
+        "optimized_t": 165.6901,
+        "saved_t": 2.2239,
+        "route_pct": 1.32,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.3841,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.32
+    },
+    {
+      "id": "nga-3585",
+      "port": "Navlakhi",
+      "coast": "West",
+      "status": "SUPPORTED",
+      "before": {
+        "baseline_t": 168.3853,
+        "optimized_t": 165.8175,
+        "saved_t": 2.5678,
+        "route_pct": 1.52,
+        "search_limited": false
+      },
+      "restored": {
+        "baseline_t": 168.7248,
+        "optimized_t": 165.8175,
+        "saved_t": 2.9073,
+        "route_pct": 1.72,
+        "search_limited": true
+      },
+      "baseline_change_t": 0.3395,
+      "optimal_change_t": 0.0,
+      "restored_pct_holding_previous_optimal": 1.72,
+      "recheck": {
+        "baseline_t": 168.7248,
+        "optimized_t": 165.8175,
+        "saved_t": 2.9073,
+        "route_pct": 1.72,
+        "search_limited": true
+      }
+    }
+  ]
+}

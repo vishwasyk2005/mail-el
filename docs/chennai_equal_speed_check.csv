@@ -1,0 +1,5 @@
+origin,destination,departure,reported_arrival,speed_kn,custom_rate_tpd,assumption,snapshot,baseline_fuel_t,green_fuel_t,baseline_distance_nm,green_distance_nm,baseline_duration_hours,green_duration_hours,baseline_mean_current_knots,green_mean_current_knots,saving_pct
+Chennai,Visakhapatnam,2026-12-05T06:25:00+05:30,2026-12-06T10:03:00+05:30,9,8.625,exploratory_power_2,43dbbb976e2e40a371b6,16.975,15.284,336.888,339.472,43.099,39.057,-1.076,-0.282,9.96
+Chennai,Visakhapatnam,2026-12-05T06:25:00+05:30,2026-12-06T10:03:00+05:30,9,7.21875,exploratory_power_3,43dbbb976e2e40a371b6,14.391,12.944,336.888,339.461,43.099,39.081,-1.076,-0.289,10.06
+Chennai,Visakhapatnam,2026-12-05T06:25:00+05:30,2026-12-06T10:03:00+05:30,8,7.444444444444445,exploratory_power_2,43dbbb976e2e40a371b6,16.752,14.85,336.888,338.954,49.375,44.116,-1.055,-0.286,11.36
+Chennai,Visakhapatnam,2026-12-05T06:25:00+05:30,2026-12-06T10:03:00+05:30,8,5.962962962962962,exploratory_power_3,43dbbb976e2e40a371b6,13.637,12.064,336.888,339.504,49.375,44.103,-1.055,-0.274,11.54

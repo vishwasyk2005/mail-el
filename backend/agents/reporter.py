@@ -55,17 +55,70 @@ def render_report(mission):
                  ('Helpful current push along the route (knots)','mean_current_knots'),
                  ('Average wind speed (m/s)','mean_wind_speed_ms'),
                  ('Wave coverage (%)','wave_coverage_pct'),('Wind coverage (%)','wind_coverage_pct')]
+        profile = (mission.get('fuel_model') or {}).get('vessel_profile')
+        if profile:
+            metrics.extend([('Variable fuel (t)', 'variable_fuel_t'), ('Fixed-rate fuel (t)', 'fixed_fuel_t')])
+            if profile.get('hydrodynamics'):
+                metrics.extend([('Extra fuel for waves (t)', 'wave_fuel_t'),
+                                ('Peak engine demand (kW)', 'peak_engine_kw'),
+                                ('Peak share of rated power (%)', 'peak_engine_pct')])
         comparison=''.join(f'<tr><td>{label}</td><td>{cell(mission["baseline"].get(key))}</td><td>{cell(mission["optimized"].get(key))}</td></tr>' for label,key in metrics)
         evidence=mission.get('evidence',{})
         notes=''.join(f'<li>{html.escape(display_text(note))}</li>' for note in evidence.get('notes',[]))
         title=html.escape(f'{mission.get("origin",{}).get("name","Departure")} â†’ {mission.get("destination",{}).get("name","Arrival")}')
         basis='Same cruise speed and departure; both passages evaluated along voyage-time forecasts.' if mission.get('optimization',{}).get('same_speed') else 'Saved model estimate; recalculate for voyage-time forecasts and coverage checks.'
         source = mission['baseline'].get('route_source') or {}
+        if profile:
+            basis += '<br><strong>' + cell(profile['name']) + ' · ' + cell(profile['ship_type']) + '</strong>'
+            basis += ' · ' + cell(profile['reference_tpd']) + ' t/day at 12 kn. '
+            basis += f'<a href="{cell(profile["source_url"])}">{cell(profile["source_label"])}</a>'
+            basis += f' · <a href="{cell(profile["area_source"])}">Wind area estimate</a>'
+            basis += f' · <a href="{cell(profile["carbon_source"])}">CO₂ factors</a>.'
+            hydro = profile.get('hydrodynamics')
+            if hydro:
+                basis += (f'<br><b>Wave resistance</b> · <a href="{cell(hydro["method_url"])}">{cell(hydro["model"])}</a>'
+                          f'<br><a href="{cell(profile["dimensions_url"])}">Ship dimensions</a> · '
+                          f'{cell(profile["overall_m"])} m overall length, {cell(profile["beam_m"])} m beam, '
+                          f'{cell(profile["draft_m"])} m reference draft and {cell(profile["engine_mcr_kw"])} kW rated power.'
+                          f'<br>{cell(profile["geometry_note"])} {cell(hydro["spectrum"])}.'
+                          '<br>Wave fuel is included in variable fuel. Peak engine demand uses the available forecasts.')
+                if profile.get('additional_source'):
+                    basis += f' <a href="{cell(profile["additional_source"])}">Length reference</a>.'
         basis += ' Baseline source: ' + html.escape(source.get('label', 'Earlier modelled sea route')) + '.'
+        selection = source.get('selection') or {}
+        if selection.get('method') == 'highest_estimated_fuel':
+            basis += ' Savings are relative to the eligible AIS path with the highest modelled fuel use.'
+        forecast_models = (mission.get('forecast_data') or {}).get('model_summary') or {}
+        for kind, group in forecast_models.items():
+            names = ', '.join(group.get('model_sample_hours', {}))
+            basis += '<br>' + html.escape(f'{kind.title()} forecasts via Open-Meteo · {names}.')
+            if group.get('mean_range') is not None:
+                field = 'wave height' if kind == 'marine' else 'wind speed'
+                basis += ' ' + html.escape(f"Mean {field} range across overlapping model samples was {group['mean_range']} {group['unit']}.")
         for leg in source.get('legs', []):
             basis += '<br>' + html.escape(f"{leg['origin']} → {leg['destination']} · {leg['mmsi']} · {leg['departure']} · {', '.join(leg['sources'])}")
         evidence_label='Incomplete or unverified saved forecast comparison; recalculate this passage.' if incomplete_route else evidence.get('label','Forecast-complete model estimate')
         route_summary=f'<h2>{title}</h2><p>{basis}</p><table><thead><tr><th>Passage metric</th><th>Baseline route</th><th>Optimal route</th></tr></thead><tbody>{comparison}</tbody></table><h2>Forecast evidence</h2><p>{html.escape(str(evidence_label))}</p><ul>{notes}</ul>'
+        goal = mission.get('fuel_goal')
+        window = mission.get('departure_window') or {}
+        if goal and not incomplete_route:
+            route_summary += (f'<p>{cell(goal["coast"])} coast planning target '
+                              f'{cell(goal["low_pct"])}–{cell(goal["high_pct"])}%. '
+                              f'The same-departure estimate is {cell(mission["savings"]["fuel_pct"])}%.</p>')
+        best = window.get('best')
+        if best and not incomplete_route:
+            cost = ('Fuel used while waiting is excluded.' if window.get('waiting_fuel_tpd') is None else
+                    f'Waiting fuel is included at {cell(window["waiting_fuel_tpd"])} t/day.')
+            route_summary += (
+                f'<h2>Optional departure comparison at {cell(window["speed_knots"])} knots</h2>'
+                f'<p>Checked up to {html.escape(str(window["checked_paths"]))} paths every six hours over '
+                f'{cell(window["window_hours"])} h. {len(window["skipped_hours"])} slots were unavailable. '
+                f'The lowest estimated fuel use was at {cell(best["departure"])} with arrival at {cell(best["arrival"])}. '
+                f'This saves {cell(best["combined_pct"])}% relative to the original baseline. {cost}</p>'
+                f'<p>At that departure, routing saves {cell(best["route_saved_t"])} t '
+                f'({cell(best["route_pct"])}% of that departure’s baseline). '
+                f'The timing change contributes {cell(best["timing_saved_t"])} t. '
+                'Only the original departure is used in mission totals.</p>')
     decision='This saved route cannot support a fuel-saving claim until both passages have complete forecast coverage. Recalculate it before using its estimated savings.' if incomplete_route else display_text(mission.get('explanation',mission.get('recommendation',str(mission.get('summary','')))))
     if invalid_geometry:
         route_summary = ''
@@ -73,9 +126,22 @@ def render_report(mission):
         assumptions = ''
         decision = 'Recalculate this passage using the current routing checks before using its estimated savings.'
     payload_heading='Original saved calculation (unverified comparison)' if incomplete_route or invalid_geometry else 'Evidence and reproducible output'
-    return f'''<!doctype html><html><head><meta charset="utf-8"><title>{name}</title><style>
-    body{{font:15px/1.6 system-ui;color:#152b3c;max-width:960px;margin:48px auto;padding:0 30px}}h1{{font-size:32px}}h2{{margin-top:32px}}.eyebrow{{letter-spacing:3px;color:#087d75}}.muted{{color:#526979;font-size:12px}}.forecast-notice{{margin:24px 0;padding:16px 20px;background:#fff4df;border-left:4px solid #b77912}}table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;border-bottom:1px solid #dce5e9;padding:10px}}pre{{font-size:11px;white-space:pre-wrap;background:#f0f5f7;padding:20px;overflow-wrap:anywhere}}button{{padding:10px 18px;background:#087d75;color:white;border:0;border-radius:8px}}@media print{{button{{display:none}}body{{margin:0}}pre{{font-size:9px}}}}</style></head><body>
-    <div class="eyebrow">SAMUDRARAKSHAK AI</div><h1>{name}</h1><p>{html.escape(mission['id'])} Â· {html.escape(mission.get('created_at',''))}</p><button onclick="window.print()">Print / Save PDF</button>
+    return f'''<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{name}</title><style>
+    *{{box-sizing:border-box}}html{{background:#07131f;color:#eaf4fd;font:15px/1.65 "Segoe UI",system-ui,sans-serif}}
+    body{{max-width:960px;margin:0 auto;padding:40px clamp(17px,4vw,48px);overflow-wrap:anywhere}}
+    h1,h2{{line-height:1.22;font-weight:620;letter-spacing:-.025em}}h1{{font-size:clamp(26px,4vw,40px);margin:22px 0 9px}}
+    h2{{font-size:22px;margin:34px 0 12px}}.eyebrow{{letter-spacing:2px;color:#58e6c5;border-bottom:1px solid #294558;padding-bottom:16px;font-size:13px;font-weight:650}}
+    h1+p,.muted{{color:#abc2d4;font-size:13px}}.muted{{border-top:1px solid #294558;padding-top:15px}}
+    button{{padding:12px 20px;background:#58e6c5;color:#062329;border:0;border-radius:9px;font-weight:650;cursor:pointer;margin:5px 0 22px}}
+    svg{{display:block;width:100%;border-radius:14px;margin:12px 0 24px}}
+    .forecast-notice{{margin:22px 0;padding:15px 20px;background:#342d25;color:#ffd9a3;border-left:4px solid #ffc17a;border-radius:8px}}
+    table,pre{{border:1px solid #294558;border-radius:12px;background:#101f2e;overflow:hidden}}
+    table{{border-spacing:0;width:100%;font-size:14px}}td,th{{text-align:left;padding:13px;vertical-align:top;border-bottom:1px solid #294558}}th{{color:#98eedc;background:#162f40}}
+    pre{{font:12px/1.6 monospace;color:#b6d4db;white-space:pre-wrap;padding:16px}}
+    @media(max-width:560px){{td,th{{padding:8px;font-size:12px}}table{{table-layout:fixed}}th:nth-child(2){{width:51%}}}}
+    @media print{{button{{display:none}}html,body,th,pre,table,.forecast-notice{{background:white;color:#112c39}}body{{padding:0}}.eyebrow,h1+p,.muted{{color:#156759}}pre{{font-size:9px;overflow:visible}}h2{{break-after:avoid}}tr,svg{{break-inside:avoid}}}}
+    </style></head><body>
+    <div class="eyebrow">SAMUDRARAKSHAK AI</div><h1>{name}</h1><p>{html.escape(mission['id'])} · {html.escape(mission.get('created_at',''))}</p><button onclick="window.print()">Print / Save PDF</button>
     {forecast_notice}{visual}{route_summary}<h2>Decision</h2><p>{html.escape(decision)}</p>
     <h2>Agent findings</h2><table><thead><tr><th>Agent</th><th>Finding</th><th>Execution</th></tr></thead><tbody>{findings}</tbody></table>
     <h2>Assumptions and limitations</h2><ul>{assumptions}</ul><h2>{payload_heading}</h2><pre>{payload}</pre>

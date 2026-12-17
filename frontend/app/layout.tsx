@@ -1,5 +1,13 @@
 import type { Metadata } from 'next';
+import localFont from 'next/font/local';
 import './globals.css';
 import './refinements.css';
+import './fleet.css';
+import './fleet-planner.css';
+import './ocean-theme.css';
+const uiFont=localFont({
+ src:'../node_modules/next/dist/next-devtools/server/font/geist-latin.woff2',
+ weight:'100 900',display:'swap',variable:'--ui-font'
+});
 export const metadata: Metadata = {title:'SamudraRakshak AI · Ocean Operations',description:'Green shipping routes and vessel intelligence for ocean operations.',icons:{icon:'/favicon.svg'}};
-export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en"><body>{children}</body></html>}
+export default function RootLayout({children}:{children:React.ReactNode}){return <html lang="en" className={uiFont.variable}><body>{children}</body></html>}

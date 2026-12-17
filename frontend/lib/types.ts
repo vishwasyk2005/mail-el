@@ -1,9 +1,20 @@
-export type Mission = 'control' | 'route' | 'agents' | 'data' | 'impact' | 'status';
-export interface Port {id:string;name:string;latitude:number;longitude:number;country?:string}
+export type Mission = 'control' | 'route' | 'agents' | 'data' | 'impact' | 'fleet' | 'status';
+export interface Port {id:string;name:string;latitude:number;longitude:number;country?:string;country_code?:string}
+export function isIndianPort(port:Pick<Port,'country'|'country_code'>):boolean {
+ const code=port.country_code?.trim().toUpperCase();
+ return code==='IND'||code==='IN'||port.country?.trim().toLowerCase()==='india';
+}
 export interface Vessel {id:string;name:string;mmsi?:string;latitude:number;longitude:number;speed?:number;course?:number;timestamp?:string;source?:string;provenance?:string;events?:any[];track?:any[];geographic_context?:string;original_timestamp?:string}
 export interface Provider {id:string;name:string;status:string;records:number|null;provenance:string;detail?:string;last_refresh?:string;dataset?:string}
 export interface Trace {agent:string;agent_name?:string;timestamp:string;status:string;message:string;output?:any}
-export interface Bootstrap {providers:Provider[];stats:Record<string,number>;ports:Port[];vessels:Vessel[];marine:any[];agents:any[];scenarios:{routes:{origin_id:string;destination_id:string;name:string}[]};recent_missions?:{id:string;type:string}[]}
+export interface VesselProfile {
+ id:string;name:string;ship_type:string;dwt:number;draft_m:number;speed_knots:number;
+ reference_tpd:number;rate_note:string;scope_note:string;source_label:string;source_url:string;
+ frontal_area_m2:number;area_source:string;carbon_source:string;
+ overall_m:number;beam_m:number;engine_mcr_kw:number;geometry_note:string;dimensions_url:string;
+ additional_source?:string;hydrodynamics?:{model:string;method_url:string;lpp_m:number;block_coefficient:number};
+}
+export interface Bootstrap {vessel_profiles?:VesselProfile[];providers:Provider[];stats:Record<string,number>;ports:Port[];vessels:Vessel[];marine:any[];agents:any[];scenarios:{routes:{origin_id:string;destination_id:string;name:string}[]};recent_missions?:{id:string;type:string}[]}
 export function sourceTime(value?:string):number {
  if(!value)return NaN;
  const normalized=value.trim().replace(/ UTC$/,'').replace(/^(\d{4}-\d{2}-\d{2}) /,'$1T').replace(/\.(\d{3})\d+/,'\.$1').replace(/\s*([+-]\d{2}):?(\d{2})$/,'$1:$2');
@@ -36,9 +47,10 @@ function responseError(status:number,detail:unknown):string {
 }
 
 export async function api<T=any>(path:string,body?:unknown):Promise<T>{
- const routeRequest=path.split('?')[0]==='routes/optimize';
+ const comparison=path.split('?')[0]==='routes/compare-vessels';
+ const routeRequest=comparison||path.split('?')[0]==='routes/optimize';
  const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),routeRequest?150_000:30_000);
+ const timer=setTimeout(()=>controller.abort(),comparison?630_000:routeRequest?210_000:30_000);
  try{
   const r=await fetch(`/api/${path}`,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal});
   if(!r.ok){

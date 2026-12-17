@@ -48,7 +48,7 @@ def _timestamp(value):
         return None
 
 
-def select_forecast(sample, planned_at=None, *, evaluated_at=None, max_snapshot_age_hours=3):
+def select_forecast(sample, planned_at=None, *, evaluated_at=None, max_snapshot_age_hours=3, _indexed_times=None):
     """Pick the nearest valid-time row without extrapolating outside forecast coverage.
 
     Unavailable or expired conditions remain absent, including when an hourly
@@ -67,7 +67,8 @@ def select_forecast(sample, planned_at=None, *, evaluated_at=None, max_snapshot_
                   coverage_label='FORECAST UNAVAILABLE', environment_available=False,
                   current_available=False, waves_available=False, complete_environment=False)
     hourly = sample.get('hourly') or {}
-    times = [(i, _timestamp(value)) for i, value in enumerate(hourly.get('time', []))]
+    times = _indexed_times if _indexed_times is not None else [
+        (i, _timestamp(value)) for i, value in enumerate(hourly.get('time', []))]
     times = [(i, value) for i, value in times if value is not None]
     selected = None
     if times:

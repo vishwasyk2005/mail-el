@@ -5,6 +5,7 @@ import pytest
 from shapely.geometry import Polygon
 
 from backend.services import voyage_tracks as tracks
+from backend.services import shipping_lanes
 from backend.services.forecast_environment import utc_time
 from backend.services.geospatial import LandMask
 from backend.services.route_optimizer import optimize_route
@@ -31,6 +32,80 @@ def selection(ships):
     return tracks.select_itinerary(legs, 'a', 'c', LAND, PORTS)
 
 
+@pytest.mark.parametrize('refine', [False, True])
+def test_highest_fuel_baseline_uses_the_final_shared_forecasts(monkeypatch, refine):
+    # The older straight track burns more fuel in opposing waves. After a
+    # forecast top-up clears the waves, the longer, newer track burns more.
+    straight = [(12, lon, speed) for _, lon, speed in AC]
+    ships = {'111111111':reports(straight), '222222222':reports(AC, start=180)}
+    legs = list(tracks.extract_legs(ships, PORTS, WHEN))
+    def conditions(self, lat, lon, planned_at):
+        updated = self.marine.samples[0].get('updated', False)
+        wave = 5 if not updated and 74.15 < lon < 74.5 and lat < 12.025 else 0
+        wind_known = updated or not refine
+        return {'current_available':True, 'current_speed_ms':0, 'current_direction':0,
+                'waves_available':True, 'wave_height':wave, 'wave_direction':90,
+                'wind_available':wind_known, 'wind_speed_ms':0 if wind_known else None,
+                'wind_direction':0, 'complete_environment':wind_known}
+    monkeypatch.setattr('backend.services.route_optimizer.RouteEnvironment.at', conditions)
+    row = {'latitude':12, 'longitude':74}
+    snapshots = []
+    def load(paths, land):
+        snapshots.append(paths)
+        return {'marine':[row], 'weather':[], 'metadata':{'corridor_status':'AVAILABLE'}}
+    def enrich(points, land, snapshot, **kwargs):
+        return {**snapshot, 'marine':[{**row,'updated':True}]}
+    result = optimize_route(PORTS[0], PORTS[2], [], land=LAND, planned_at=WHEN, voyage_legs=legs,
+                            recorded_forecast_loader=load, forecast_enricher=enrich if refine else None)
+    source = result['baseline']['route_source']
+    assert len(snapshots) == 1 and len(snapshots[0]) == 2
+    assert source['legs'][0]['mmsi'] == ('222222222' if refine else '111111111')
+    assert source['selection'] == {'method':'highest_estimated_fuel', 'eligible_paths':2,
+                                   'scored_paths':2, 'fully_covered_paths':2}
+    assert result['optimization']['forecast_gap_repair']['attempts'] == int(refine)
+    for leg in legs:
+        single = optimize_route(PORTS[0], PORTS[2], [{**row, 'updated':refine}], land=LAND,
+                                planned_at=WHEN, voyage_legs=[leg])
+        assert result['baseline']['fuel_t'] >= single['baseline']['fuel_t']
+
+
+def test_missing_wind_keeps_high_fuel_reference_but_prevents_savings(monkeypatch):
+    straight = [(12, lon, speed) for _, lon, speed in AC]
+    ships = {'111111111':reports(AC), '222222222':reports(straight, start=180)}
+    legs = list(tracks.extract_legs(ships, PORTS, WHEN))
+    def conditions(self, lat, lon, planned_at):
+        known = lat < 12.025
+        return {'current_available':True, 'current_speed_ms':0, 'current_direction':0,
+                'waves_available':True, 'wave_height':0, 'wave_direction':0,
+                'wind_available':known, 'wind_speed_ms':0 if known else None,
+                'wind_direction':0, 'complete_environment':known}
+    monkeypatch.setattr('backend.services.route_optimizer.RouteEnvironment.at', conditions)
+    result = optimize_route(PORTS[0], PORTS[2], [{'latitude':12, 'longitude':74}],
+                            land=LAND, planned_at=WHEN, voyage_legs=legs)
+    source = result['baseline']['route_source']
+    assert source['legs'][0]['mmsi'] == '111111111'
+    assert source['selection']['fully_covered_paths'] == 1
+    assert not result['evidence']['complete_comparison']
+    assert result['savings']['fuel_pct'] == 0
+
+
+def test_equal_fuel_uses_recent_arrival_only_as_tiebreaker():
+    ships = {'111111111':reports(AC), '222222222':reports(AC, start=60)}
+    legs = list(tracks.extract_legs(ships, PORTS, WHEN))
+    result = optimize_route(PORTS[0], PORTS[2], [], land=LAND, planned_at=WHEN, voyage_legs=legs)
+    source = result['baseline']['route_source']
+    assert source['legs'][0]['mmsi'] == '222222222'
+    assert source['selection']['fully_covered_paths'] == 0
+    assert result['savings']['fuel_t'] == 0
+
+
+def test_combined_candidates_keep_different_prefixes_that_share_a_final_leg():
+    ships = {'111111111':reports(AB), '222222222':reports(AB, start=60), '333333333':reports(BC)}
+    options = tracks.candidate_itineraries(tracks.extract_legs(ships, PORTS, WHEN), 'a','c', LAND, PORTS)
+    assert {tuple(leg.mmsi for leg,_ in path) for path in options} == {
+        ('111111111','333333333'), ('222222222','333333333')}
+
+
 def test_direct_wins_then_same_ship_then_comparable_ships():
     ships = {'111111111':reports(AB), '222222222':reports(BC), '333333333':reports(AB+BC)}
     assert [leg.mmsi for leg,_ in selection(ships)] == ['333333333']*2
@@ -40,6 +115,24 @@ def test_direct_wins_then_same_ship_then_comparable_ships():
     assert [leg.mmsi for leg,_ in selection(ships)] == ['111111111','222222222']
     ships['222222222'] = reports(BC, kind='tanker')
     assert selection(ships) == []
+
+
+@pytest.mark.parametrize(('ships', 'kind'), [
+    ({'111111111':reports(AC)}, 'direct'),
+    ({'111111111':reports(AB + BC)}, 'same_ship'),
+    ({'111111111':reports(AB), '222222222':reports(BC)}, 'combined'),
+])
+def test_every_recorded_tier_bypasses_lane_selection(monkeypatch, ships, kind):
+    def unexpected(_):
+        pytest.fail('Published lanes must only be considered after all recorded tiers fail')
+    monkeypatch.setattr(shipping_lanes, 'matching_lanes', unexpected)
+    monkeypatch.setattr('backend.services.traffic_density.load_grid',
+                        lambda: pytest.fail('A complete recorded itinerary must bypass traffic interpolation'))
+    monkeypatch.setattr(tracks, 'records', lambda _: PORTS)
+    legs = list(tracks.extract_legs(ships, PORTS, WHEN))
+    result = optimize_route(PORTS[0], PORTS[2], [], land=LAND, planned_at=WHEN, voyage_legs=legs)
+    assert result['baseline']['route_source']['type'] == kind
+    assert 'routing_guidance' not in result['baseline']['route_source']
 
 
 @pytest.mark.parametrize('points, start', [(AC, -181*1440), (AC, 3*1440), (list(reversed(AC)),0)])

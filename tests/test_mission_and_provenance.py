@@ -20,6 +20,64 @@ def offline_client(monkeypatch,tmp_path):
     with TestClient(main.app) as client:yield client
 
 
+def test_named_vessel_survives_route_api_storage_and_report(offline_client):
+    profiles = offline_client.get('/api/bootstrap').json()['vessel_profiles']
+    assert {p['id'] for p in profiles} >= {'chattanooga', 'damia', 'jinling-confidence'}
+    payload = dict(origin_id='mangaluru', destination_id='kochi', vessel_profile_id='damia',
+                   speed_knots=12, departure_window_hours=6)
+    assert offline_client.post('/api/routes/optimize',json={**payload,'speed_knots':11}).status_code == 422
+    response = offline_client.post('/api/routes/optimize',json=payload)
+    assert response.status_code == 200
+    route = response.json()
+    model = route['fuel_model']
+    assert model['reference_burn_tpd'] == 13.15 and not model['vessel_calibrated']
+    assert model['vessel_profile']['id'] == 'damia'
+    assert model['vessel_profile']['hydrodynamics']['lpp_m'] == 129.24
+    for path in [route['baseline'], route['optimized']]:
+        assert path['speed_knots'] == 12
+        assert path['fixed_fuel_t'] == pytest.approx(1.75*path['duration_hours']/24, abs=.0001)
+        assert path['variable_fuel_t'] + path['fixed_fuel_t'] == pytest.approx(path['fuel_t'], abs=.001)
+        assert path['aux_sensitivity_t'][0] < path['fuel_t'] < path['aux_sensitivity_t'][1]
+        assert path['wave_fuel_t'] == path['environment_effects']['wave_effect_t']
+        assert 0 < path['peak_engine_kw'] <= 5450
+        assert path['peak_engine_kw'] == round(max(s['engine_power_kw'] for s in path['voyage_conditions']),1)
+    assert offline_client.get('/api/missions/'+route['id']).json()['fuel_model'] == model
+    report = offline_client.get(route['report_url']).text
+    assert 'Damia Desgagnés' in report and model['vessel_profile']['source_url'] in report
+    assert 'Peak engine demand' in report and model['vessel_profile']['hydrodynamics']['method_url'] in report
+
+
+def test_vessel_comparison_uses_one_departure_and_snapshot_without_creating_missions(offline_client, monkeypatch):
+    loads = []
+    original = main.route_forecasts._corridor_snapshot
+    def count_loads(points, spacing):
+        loads.append(len(points))
+        return original(points, spacing)
+    monkeypatch.setattr(main.route_forecasts, '_corridor_snapshot', count_loads)
+    url = '/api/routes/compare-vessels'
+    ports = dict(origin_id='mangaluru', destination_id='kochi')
+    for invalid in ({'speed_knots':11}, {'reference_fuel_tpd':40}, {'vessel_profile_id':'damia'}):
+        assert offline_client.post(url, json={**ports, **invalid}).status_code == 422
+    history = offline_client.get('/api/missions').json()
+    response = offline_client.post(url, json=ports)
+    assert response.status_code == 200, response.text[:300]
+    routes = response.json()['routes']
+    assert len(loads) == 1 and len(routes) == 3
+    assert len({r['forecast_data']['snapshot_id'] for r in routes}) == 1
+    assert len({r[k]['departure_time'] for r in routes for k in ('baseline','optimized')}) == 1
+    assert {r['fuel_model']['vessel_profile']['id']:r['fuel_model']['reference_burn_tpd'] for r in routes} == {
+        'chattanooga':13, 'damia':13.15, 'jinling-confidence':17.6}
+    for r in routes:
+        assert r['baseline']['speed_knots'] == r['optimized']['speed_knots'] == 12
+        assert r['optimization']['other_vessel_paths_replayed'] >= 0
+        if r['evidence']['complete_comparison']:
+            assert r['optimized']['fuel_t'] == min(c['fuel_t'] for c in r['candidates'] if c['has_complete_forecasts'])
+        assert r['optimized']['coordinates'][0] == r['baseline']['coordinates'][0]
+        assert r['optimized']['coordinates'][-1] == r['baseline']['coordinates'][-1]
+        assert r['port_access']['version'] == 1 and r['departure_window'] is None
+    assert offline_client.get('/api/missions').json() == history
+
+
 def test_aisstream_go_timestamp_parses_without_modifying_source():
     source='2026-09-13 00:57:17.548771885 +0000 UTC'
     assert parse_time(source)==datetime(2026,9,13,0,57,17,548771,tzinfo=timezone.utc)

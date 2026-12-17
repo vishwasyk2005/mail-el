@@ -22,9 +22,18 @@ export interface MapPort extends MapPosition {
 }
 
 export interface MapRoute {
+  vesselLines?: VesselLine[];
   port_access?: {origin: MapApproach; destination: MapApproach};
   baseline?: { coordinates: MapCoordinate[]; route_source?: { label: string; type: string; estimated_joins: MapCoordinate[][] } };
   optimized?: { coordinates: MapCoordinate[] };
+}
+
+export interface VesselLine {
+  id: string;
+  name: string;
+  coordinates: MapCoordinate[];
+  color: string;
+  width: number;
 }
 
 interface MapApproach { coordinates: MapCoordinate; label: string }
@@ -64,7 +73,9 @@ export interface MapGeography {
 export interface OceanMapProps {
   googleMapsKey?: string;
   vessels?: MapVessel[];
+  showVesselCount?: boolean;
   ports?: MapPort[];
+  previewPorts?: { departure: string; arrival: string };
   route?: MapRoute | null;
   marine?: MapMarineSample[];
   selectedVesselId?: string | null;
@@ -74,6 +85,7 @@ export interface OceanMapProps {
   focus?: MapFocus | null;
   layers?: Partial<MapLayers>;
   onVesselVisibilityChange?: (visible: boolean) => void;
+  onLayerChange?: (layer: keyof MapLayers, visible: boolean) => void;
   geography?: MapGeography | null;
   worldGeography?: MapGeography | null;
   boundaries?: MapGeography | null;
