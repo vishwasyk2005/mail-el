@@ -20,7 +20,14 @@ def route_label_text(value):
 def render_report(mission):
     name='Green Route Report'
     trace=mission.get('trace',[])
-    display_text=route_label_text if mission.get('type')=='route' else str
+    profile = (mission.get('fuel_model') or {}).get('vessel_profile')
+
+    def display_text(value):
+        text = route_label_text(value) if mission.get('type') == 'route' else str(value)
+        # Older saved routes mention the reference ship in their evidence notes.
+        if profile and profile.get('name'):
+            text = text.replace(profile['name'], profile['ship_type'].title())
+        return text
     incomplete_route=mission.get('type')=='route' and not route_comparison_complete(mission)
     old_endpoints = mission.get('type') == 'route' and (mission.get('port_access') or {}).get('version') != 1
     shallow_crossing = mission.get('type') == 'route' and saved_crossing(mission)
@@ -42,6 +49,19 @@ def render_report(mission):
         points=' '.join(f'{30+(p[0]-xmin)/max(xmax-xmin,.01)*680:.1f},{270-(p[1]-ymin)/max(ymax-ymin,.01)*240:.1f}' for p in coords)
         visual=f'<svg viewBox="0 0 740 300" role="img" aria-label="Computed mission geometry"><rect width="740" height="300" fill="#102a3a"/><polyline points="{points}" fill="none" stroke="#36cfc1" stroke-width="3"/></svg><p class="muted">Computed mission geometry, schematic coordinate projection; not a navigational chart.</p>'
     compact={k:v for k,v in mission.items() if k not in ('trace','vessel')}
+    if profile:
+        # Keep the original sources as links in the report, outside the printed JSON.
+        parameters = {k:v for k,v in profile.items()
+                      if k not in ('id','name','source_label','source_url','dimensions_url')}
+        compact['fuel_model'] = {**mission['fuel_model'], 'vessel_profile': parameters}
+        for field in ('explanation', 'recommendation'):
+            if isinstance(compact.get(field), str):
+                compact[field] = display_text(compact[field])
+        if 'assumptions' in compact:
+            compact['assumptions'] = [display_text(a) for a in compact['assumptions']]
+        if 'notes' in (compact.get('evidence') or {}):
+            compact['evidence'] = {**compact['evidence'], 'notes': [
+                display_text(note) for note in compact['evidence']['notes']]}
     payload=html.escape(json.dumps(compact,indent=2,ensure_ascii=False))
     route_summary=''
     if mission.get('type')=='route' and mission.get('baseline') and mission.get('optimized'):
@@ -55,7 +75,6 @@ def render_report(mission):
                  ('Helpful current push along the route (knots)','mean_current_knots'),
                  ('Average wind speed (m/s)','mean_wind_speed_ms'),
                  ('Wave coverage (%)','wave_coverage_pct'),('Wind coverage (%)','wind_coverage_pct')]
-        profile = (mission.get('fuel_model') or {}).get('vessel_profile')
         if profile:
             metrics.extend([('Variable fuel (t)', 'variable_fuel_t'), ('Fixed-rate fuel (t)', 'fixed_fuel_t')])
             if profile.get('hydrodynamics'):
@@ -69,9 +88,9 @@ def render_report(mission):
         basis='Same cruise speed and departure; both passages evaluated along voyage-time forecasts.' if mission.get('optimization',{}).get('same_speed') else 'Saved model estimate; recalculate for voyage-time forecasts and coverage checks.'
         source = mission['baseline'].get('route_source') or {}
         if profile:
-            basis += '<br><strong>' + cell(profile['name']) + ' · ' + cell(profile['ship_type']) + '</strong>'
+            basis += '<br><strong>' + cell(profile['ship_type'].title()) + '</strong>'
             basis += ' · ' + cell(profile['reference_tpd']) + ' t/day at 12 kn. '
-            basis += f'<a href="{cell(profile["source_url"])}">{cell(profile["source_label"])}</a>'
+            basis += f'<a href="{cell(profile["source_url"])}">Vessel data sheet</a>'
             basis += f' · <a href="{cell(profile["area_source"])}">Wind area estimate</a>'
             basis += f' · <a href="{cell(profile["carbon_source"])}">CO₂ factors</a>.'
             hydro = profile.get('hydrodynamics')
@@ -141,7 +160,7 @@ def render_report(mission):
     @media(max-width:560px){{td,th{{padding:8px;font-size:12px}}table{{table-layout:fixed}}th:nth-child(2){{width:51%}}}}
     @media print{{button{{display:none}}html,body,th,pre,table,.forecast-notice{{background:white;color:#112c39}}body{{padding:0}}.eyebrow,h1+p,.muted{{color:#156759}}pre{{font-size:9px;overflow:visible}}h2{{break-after:avoid}}tr,svg{{break-inside:avoid}}}}
     </style></head><body>
-    <div class="eyebrow">SAMUDRARAKSHAK AI</div><h1>{name}</h1><p>{html.escape(mission['id'])} · {html.escape(mission.get('created_at',''))}</p><button onclick="window.print()">Print / Save PDF</button>
+    <div class="eyebrow">ROUTE OPTIMIZER</div><h1>{name}</h1><p>{html.escape(mission['id'])} · {html.escape(mission.get('created_at',''))}</p><button onclick="window.print()">Print / Save PDF</button>
     {forecast_notice}{visual}{route_summary}<h2>Decision</h2><p>{html.escape(decision)}</p>
     <h2>Agent findings</h2><table><thead><tr><th>Agent</th><th>Finding</th><th>Execution</th></tr></thead><tbody>{findings}</tbody></table>
     <h2>Assumptions and limitations</h2><ul>{assumptions}</ul><h2>{payload_heading}</h2><pre>{payload}</pre>

@@ -30,6 +30,8 @@ def test_bootstrap_uses_actual_cache_counts():
     assert response.status_code==200
     body=response.json()
     assert body['stats']['ports']==len(body['ports'])
+    assert {'vessels','live_vessels'}.isdisjoint(body['stats'])
+    assert isinstance(body['vessels'], list)
     assert {'debris','hotspots'}.isdisjoint(body)
     assert {'debris_observations','hotspots','active_collectors'}.isdisjoint(body['stats'])
     assert {'debris','drift','fleet'}.isdisjoint(agent['id'] for agent in body['agents'])

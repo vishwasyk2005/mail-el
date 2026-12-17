@@ -3,6 +3,7 @@
 import {useId,useState} from 'react';
 import {ChartNoAxesCombined,Cloud,Fuel,Leaf,Ship} from 'lucide-react';
 import {fleetSeries,formatDay,formatTonnes,type FleetPlan} from '../lib/fleet';
+import MoneySaved from './MoneySaved';
 
 type Series=ReturnType<typeof fleetSeries>;
 const num=(value:number)=>value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -49,6 +50,8 @@ export function ImpactStats({plan,series}:{plan:FleetPlan;series:Series}){
    <small>{fleet.ships} ships · {available-fleet.count} excluded</small>
    <Spark title="Number of assessed arrivals by day" values={series.map(d=>d.count||null)} bars/>
   </article>
+  <MoneySaved view="planner" tonnes={fleet.count?fleet.saved:null}
+   scope={fleet.count+' assessed trips from '+formatDay(plan.start)+' to '+formatDay(plan.end)+'. All use the same container ship at 12 knots.'}/>
  </div>
 }
 
@@ -77,7 +80,7 @@ export function SavingsChart({series,inspect}:{series:Series;inspect:(day:string
    {!daily&&line&&<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
     <defs><linearGradient id={'chart'+id} x1="0" x2="0" y1="0" y2="1"><stop stopColor="#53e2bd" stopOpacity=".28"/><stop offset="1" stopColor="#53e2bd" stopOpacity="0"/></linearGradient></defs>
     <path d={line+'V100H'+marks[0].x+'Z'} fill={'url(#chart'+id+')'}/>
-    <path d={line} fill="none" stroke="#67edc1" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
+    <path d={line} fill="none" stroke="var(--optimal, #67edc1)" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke"/>
    </svg>}
    {series.map((s,i)=>{
     const value=values[i];

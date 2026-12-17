@@ -67,7 +67,7 @@
 .vessel-comparison p{font-size:10px;line-height:1.55;margin:9px 0;color:#a5bfbe}
 .vessel-comparison button{font-size:11px;color:#a9c3c1;line-height:1.4;cursor:pointer}
 .vessel-comparison button:focus-visible{outline:2px solid #a1ffe2;outline-offset:2px}
-.vessel-view{display:grid;grid-template-columns:1fr 1fr;background:#07161e;border:1px solid #284740;border-radius:7px;padding:3px}
+.vessel-view{display:grid;grid-template-columns:1fr 1fr 1.55fr;background:#07161e;border:1px solid #284740;border-radius:7px;padding:3px}
 .vessel-view button{padding:7px 3px;background:transparent;border:0;border-radius:4px}
 .vessel-view button[aria-pressed=true]{background:#24504b;color:#d6fff0}
 .vessel-result{width:100%;display:grid;grid-template-columns:4px 1fr auto;gap:8px;align-items:center;padding:9px 7px;border:1px solid #294343;background:#0c2127;text-align:left;margin:5px 0;border-radius:7px;font-variant-numeric:tabular-nums}

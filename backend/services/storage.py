@@ -96,11 +96,16 @@ def impact_summary():
             json_extract(payload,'$.destination.id') destination,
             json_extract(payload,'$.savings.fuel_t') fuel,
             json_extract(payload,'$.savings.co2_t') co2,
+            json_extract(payload,'$.fuel_model.vessel_profile.variable_fuel') main_grade,
+            json_extract(payload,'$.fuel_model.vessel_profile.fixed_fuel') aux_grade,
+            json_extract(payload,'$.baseline.fixed_fuel_t') - json_extract(payload,'$.optimized.fixed_fuel_t') aux_saved,
             json_type(payload,'$.evidence.complete_comparison') coverage_flag_type,
             json_extract(payload,'$.port_access.version') access_version,
             json_type(payload,'$.passage_restrictions.palk_through_passage_excluded') palk_checked
             FROM missions WHERE type='route' ORDER BY timestamp DESC,rowid DESC''').fetchall()
         routes={};excluded_routes=0
+        distillates={'MDO':0.,'MGO':0.}
+        mix_known=True
         for row in rows:
             if row['type']=='route':
                 key=(row['origin'],row['destination'])
@@ -132,9 +137,23 @@ def impact_summary():
                              for name in ('baseline','optimized')}
                 if route_comparison_complete(support):
                     routes[key]=(row['fuel'] or 0,row['co2'] or 0)
+                    # Custom burns use the model's default residual-fuel benchmark.
+                    main=row['main_grade'] or 'HFO'
+                    aux=row['aux_grade'] or main
+                    fixed=row['aux_saved'] if main!=aux else 0.
+                    if fixed is None or any(g not in ('HFO','MDO','MGO') for g in (main,aux)):
+                        mix_known=False
+                        continue
+                    if main in distillates:
+                        distillates[main]+=(row['fuel'] or 0)-fixed
+                    # A longer passage can burn more auxiliary fuel.
+                    if aux in distillates:
+                        distillates[aux]+=fixed
                 else:
                     excluded_routes+=1
     return {'fuel_saved_t':round(sum(v[0] for v in routes.values()),3),'co2_avoided_t':round(sum(v[1] for v in routes.values()),3),
+        'mdo_saved_t':round(distillates['MDO'],4) if mix_known else None,
+        'mgo_saved_t':round(distillates['MGO'],4) if mix_known else None,
         'unique_route_scenarios':len(routes),'reports_generated':len(rows),
         'unsupported_route_scenarios':excluded_routes,
         'impact_methodology':'Potential model savings from forecast-complete latest runs of each distinct origin/destination pair, not completed voyages. A newer incomplete run contributes zero; older savings are not revived.'}

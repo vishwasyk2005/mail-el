@@ -2,6 +2,7 @@
 import {useState} from 'react';
 import {ArrowRight,Download} from 'lucide-react';
 import caseData from '../lib/chennai-replay.json';
+import MoneySaved from './MoneySaved';
 
 const {voyage,baseline,optimal}=caseData;
 const toXY=([lon,lat]:number[])=>[(lon-78.7)*68,(18.55-lat)*71];
@@ -60,7 +61,7 @@ export default function VoyageCase(){
     <header><h3>12-knot simulation</h3><span className="fi-warn">Separate case study</span></header>
     <p>This study uses forecasts saved before departure. The port-call view uses weather retrieved later. Never add the two estimates together.</p>
     <div className="vc-metric"><strong>{percent.toFixed(2)}%</strong><span>{(fuelSaved*1000).toFixed(0)} kg less fuel</span></div>
-    <p>Green Route tested {caseData.candidates} candidates at the recorded departure time using <a target="_blank" rel="noreferrer" href={caseData.profile_url}>{caseData.profile} ↗</a> as the reference container ship. The baseline follows estimated shipping traffic. Both paths use the same archived weather.</p>
+    <p>Green Route tested {caseData.candidates} candidates at the recorded departure time using a <a target="_blank" rel="noreferrer" href={caseData.profile_url}>container ship profile ↗</a>. The baseline follows estimated shipping traffic. Both paths use the same archived weather.</p>
     <div className="fi-scroll"><table>
      <thead><tr><th>Model output</th><th>Baseline</th><th>Green Route</th></tr></thead>
      <tbody>{metrics.map(([label,unit,b,g,places])=><tr key={label}><td>{label} ({unit})</td><td>{b.toFixed(places)}</td><td>{g.toFixed(places)}</td></tr>)}</tbody>
@@ -70,7 +71,7 @@ export default function VoyageCase(){
    <PassageMap/>
   </div>
   <article className="fi-card">
-   <header><h3>Evidence and limitations</h3><a href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(caseData,null,2))} download="chennai-vizag-model-comparison.json"><Download size={14}/>Study data</a></header>
+   <header><h3>Evidence and limitations</h3><a href={'data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify({...caseData,profile:'Container Ship'},null,2))} download="chennai-vizag-model-comparison.json"><Download size={14}/>Study data</a></header>
    <p>Skypace supplies the local departure and mooring times. Rynda supplies the distance and average speed. EconDB identifies the service and port sequence. Providers can use different port boundaries. The reported {voyage.reported_nm} nm is separate from the model’s {baseline.nm.toFixed(2)} nm baseline.</p>
    <p>The usual 24-hour download window covered {caseData.standard_coverage}% of the model baseline. This study used a 48-hour window and only forecasts downloaded before sailing, from {when(caseData.first_download)} to {when(caseData.last_download)} IST. Coverage indicates available data within 100 km. Forecast accuracy and actual fuel consumption remain unverified.</p>
    <p>Inputs · <a href="https://open-meteo.com/en/docs/marine-weather-api" target="_blank" rel="noreferrer">Open-Meteo Marine</a> · <a href="https://open-meteo.com/en/docs" target="_blank" rel="noreferrer">Open-Meteo wind</a> · <a href="https://datacatalog.worldbank.org/search/dataset/0037580/global-shipping-traffic-density" target="_blank" rel="noreferrer">World Bank traffic density</a> · Natural Earth coastlines</p>
@@ -79,5 +80,6 @@ export default function VoyageCase(){
      <tbody>{voyage.local_reports.map(f=><tr key={f.utc}><td>{when(f.utc)}</td><td>{f.latitude.toFixed(5)}° N</td><td>{f.longitude.toFixed(5)}° E</td><td>{f.speed_knots} kn</td></tr>)}</tbody></table></div>
    </details>
   </article>
+  <MoneySaved view="case" tonnes={fuelSaved} scope="Chennai to Visakhapatnam · Separate 12-knot container ship simulation."/>
  </section>
 }

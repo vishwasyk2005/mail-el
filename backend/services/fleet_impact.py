@@ -96,7 +96,7 @@ def inventory(day, now, ships, conflicts, ports):
         row = {'id':key,'ship':leg.fixes[0].name or leg.mmsi,'mmsi':leg.mmsi,
                'origin':origin['name'],'destination':dest['name'],'departure':iso(departure),
                'arrival':iso(arrival),'reports':len(leg.fixes),'kind':leg.vessel_class or None,
-               'profile':PROFILES[profile].name if profile else None,'status':reason,
+               'profile':PROFILES[profile].ship_type.title() if profile else None,'status':reason,
                'sources':sorted({f.source for f in leg.fixes})}
         days[india_day(arrival)]['voyages'].append(row)
     return days,jobs,{'ports':len(domestic),'latest':iso(latest),'nearby':len(local_ships),
@@ -136,12 +136,13 @@ def passage_totals(baseline, green, profile, field):
         fixed = math.fsum(v['duration_hours'] for v in path['voyage_conditions'])*profile.fixed_tpd/24
         desc = profile.describe()
         co2 = (fuel-fixed)*desc['variable_co2_factor'] + fixed*desc['fixed_co2_factor']
-        return fuel,co2
-    base, base_co2 = totals(baseline)
-    optimal, opt_co2 = totals(green)
+        return fuel,co2,fixed
+    base, base_co2, base_fixed = totals(baseline)
+    optimal, opt_co2, opt_fixed = totals(green)
     if not all(math.isfinite(v) and v > 0 for v in (base,optimal,base_co2,opt_co2)):
         return {'status':'route'}
     return {'status':'included','baseline_t':base,'optimal_t':optimal,
+            **({'mgo_saved_t':base_fixed-opt_fixed} if profile.fixed_fuel=='MGO' else {}),
             'saved_t':base-optimal,'co2_t':base_co2-opt_co2,
             'baseline_nm':baseline['distance_nm'],'optimal_nm':green['distance_nm'],
             'baseline_path':baseline['coordinates'],'optimal_path':green['coordinates'],
@@ -155,6 +156,12 @@ def summarise(day):
               'completed':len(rows),'included':len(used),'pending':sum(v['status']=='pending' for v in rows)}
     for k in ('baseline_t','optimal_t','saved_t','co2_t'):
         result[k] = math.fsum(r[k] for r in used) if used else None
+    # Port-call simulations use a single container profile. AIS tracks can
+    # also include all-MDO tankers and HFO/MGO bulk carriers.
+    result['mdo_saved_t'] = math.fsum(r['saved_t'] for r in used if r.get('kind')=='tanker')
+    bulk = [r for r in used if r.get('kind')=='bulk carrier']
+    result['mgo_saved_t'] = (math.fsum(r['mgo_saved_t'] for r in bulk)
+                             if all('mgo_saved_t' in r for r in bulk) else None)
     result['percent'] = result['saved_t'] / result['baseline_t'] * 100 if used else None
     return result
 

@@ -98,13 +98,13 @@ function Network({lanes,chosen,active,choose,details,plan}:Props){
     <rect width={w} height={h} fill={'url(#'+id+'grid)'}/>
     <g transform={`translate(${view([0,0]).join(' ')}) scale(${px})`} strokeLinejoin="round" strokeLinecap="round">
      {[42,26,12].map(width=><use key={width} href={'#'+id+'land'} strokeWidth={width} stroke="#23607c" opacity=".14" fill="none"/>)}
-     <use href={'#'+id+'land'} fill="#203940" stroke="#54747c" strokeWidth="1"/>
+     <use href={'#'+id+'land'} fill="var(--land, #203940)" stroke="var(--coast, #54747c)" strokeWidth="1"/>
      <use href={'#'+id+'land'} fill={'url(#'+id+'dots)'}/>
      {[...lines.filter(l=>!chosen.includes(l.lane)&&l!==focus),
         ...lines.filter(l=>chosen.includes(l.lane)&&l!==focus),...(focus?[focus]:[])].map(({lane,d})=>{
       const isActive=active.id===lane.id;
       const isPilot=chosen.includes(lane);
-      const stroke=isActive?'#6df5c4':lane.id===hover?'#f6e7b0':isPilot?'#6cbcff':'#5a94b4';
+      const stroke=isActive?'var(--optimal, #6df5c4)':lane.id===hover?'var(--attention, #f6e7b0)':isPilot?'var(--pilot, #6cbcff)':'var(--lane, #5a94b4)';
       return <g key={lane.id} fill="none">
        {isActive&&<path d={d} stroke={stroke} opacity=".2" strokeWidth="8" vectorEffect="non-scaling-stroke"/>}
        <path d={d} stroke={stroke} opacity={isActive||isPilot?1:.82} strokeWidth={isActive?3:isPilot?2:1.35} vectorEffect="non-scaling-stroke"/>
@@ -131,7 +131,7 @@ function Network({lanes,chosen,active,choose,details,plan}:Props){
       const selected=name===active.origin||name===active.destination;
       return <g key={name} transform={'translate('+x+' '+y+')'} className={selected?'fn-highlight':'fn-port'}>
        {selected&&<circle r="11" fill="#71efc9" opacity=".2"/>}
-       <circle r={selected?5.2:3.5} fill="#0b1e2c" stroke="currentColor" strokeWidth="1.6"/>
+       <circle r={selected?5.2:3.5} fill="var(--port-fill, #0b1e2c)" stroke="currentColor" strokeWidth="1.6"/>
        {selected&&<circle r="2.4" fill="currentColor"/>}
        <text x={dx} y={dx!==preferred?-7:dy} textAnchor={dx<0?'end':'start'}>{label}</text>
       </g>

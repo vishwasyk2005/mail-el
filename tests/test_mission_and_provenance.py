@@ -1,4 +1,5 @@
 from datetime import datetime,timezone,timedelta
+import re
 import pytest
 from fastapi.testclient import TestClient
 from backend import main
@@ -43,8 +44,24 @@ def test_named_vessel_survives_route_api_storage_and_report(offline_client):
         assert path['peak_engine_kw'] == round(max(s['engine_power_kw'] for s in path['voyage_conditions']),1)
     assert offline_client.get('/api/missions/'+route['id']).json()['fuel_model'] == model
     report = offline_client.get(route['report_url']).text
-    assert 'Damia Desgagnés' in report and model['vessel_profile']['source_url'] in report
+    assert 'Oil Tanker' in report and model['vessel_profile']['source_url'] in report
+    assert not re.search(r'damia|desgagn',re.sub(r'<[^>]*>', '', report),re.I)
     assert 'Peak engine demand' in report and model['vessel_profile']['hydrodynamics']['method_url'] in report
+
+
+@pytest.mark.parametrize('profile', main.PROFILES.values(), ids=lambda p: p.ship_type)
+def test_older_reports_show_only_ship_types_and_keep_original_records(profile):
+    saved = dict(id='example', type='route', port_access={'version':1},
+                 baseline={'speed_knots':12}, optimized={'speed_knots':12},
+                 fuel_model={'vessel_profile':profile.describe()},
+                 evidence={'notes':[f'{profile.name} uses a published reference rate.']})
+    report = main.render_report(saved)
+    visible = re.sub(r'<[^>]*>', '', report)
+    assert profile.ship_type.title() in visible
+    assert not re.search(r'chattanooga|jinling|damia|desgagn',visible,re.I)
+    assert profile.source_url in report
+    assert saved['evidence']['notes'][0].startswith(profile.name)
+    assert saved['fuel_model']['vessel_profile']['id'] == profile.id
 
 
 def test_vessel_comparison_uses_one_departure_and_snapshot_without_creating_missions(offline_client, monkeypatch):

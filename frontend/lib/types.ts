@@ -1,3 +1,4 @@
+import type {FuelPrices} from './fuel-prices';
 export type Mission = 'control' | 'route' | 'agents' | 'data' | 'impact' | 'fleet' | 'status';
 export interface Port {id:string;name:string;latitude:number;longitude:number;country?:string;country_code?:string}
 export function isIndianPort(port:Pick<Port,'country'|'country_code'>):boolean {
@@ -9,12 +10,13 @@ export interface Provider {id:string;name:string;status:string;records:number|nu
 export interface Trace {agent:string;agent_name?:string;timestamp:string;status:string;message:string;output?:any}
 export interface VesselProfile {
  id:string;name:string;ship_type:string;dwt:number;draft_m:number;speed_knots:number;
+ variable_fuel:string;fixed_fuel:string;
  reference_tpd:number;rate_note:string;scope_note:string;source_label:string;source_url:string;
  frontal_area_m2:number;area_source:string;carbon_source:string;
  overall_m:number;beam_m:number;engine_mcr_kw:number;geometry_note:string;dimensions_url:string;
  additional_source?:string;hydrodynamics?:{model:string;method_url:string;lpp_m:number;block_coefficient:number};
 }
-export interface Bootstrap {vessel_profiles?:VesselProfile[];providers:Provider[];stats:Record<string,number>;ports:Port[];vessels:Vessel[];marine:any[];agents:any[];scenarios:{routes:{origin_id:string;destination_id:string;name:string}[]};recent_missions?:{id:string;type:string}[]}
+export interface Bootstrap {fuel_prices?:FuelPrices;vessel_profiles?:VesselProfile[];providers:Provider[];stats:Record<string,number>;ports:Port[];vessels:Vessel[];marine:any[];agents:any[];scenarios:{routes:{origin_id:string;destination_id:string;name:string}[]};recent_missions?:{id:string;type:string}[]}
 export function sourceTime(value?:string):number {
  if(!value)return NaN;
  const normalized=value.trim().replace(/ UTC$/,'').replace(/^(\d{4}-\d{2}-\d{2}) /,'$1T').replace(/\.(\d{3})\d+/,'\.$1').replace(/\s*([+-]\d{2}):?(\d{2})$/,'$1:$2');

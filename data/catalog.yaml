@@ -48,7 +48,7 @@ datasets:
   source: https://open-meteo.com/en/docs/marine-weather-api
   license: CC BY 4.0; free endpoint for non-commercial use
   attribution: Open-Meteo; Météo-France / Copernicus Marine; ECMWF
-  date_downloaded: '2026-12-17T00:31:05.961332+00:00'
+  date_downloaded: '2026-12-17T14:37:50.699621+00:00'
   geographic_coverage: Indian Ocean / India; global context where indicated
   coverage_dates:
   - 2026-12-17T00:00
@@ -84,7 +84,7 @@ datasets:
     - swell_wave_height
     - wind_wave_height
   refresh_metadata_file: .run/route-forecast-refresh.json
-  processed_sha256: 329ff38523e3b4ef53dafba1fed19dced2f8b8c0db0aadef20a135ddbe3fc59a
+  processed_sha256: 6efb357004c24af00c2e8bcb81734d9a044cddc59bbfe9c8702de63d474485a1
   field_status_at_refresh:
     AVAILABLE: 90
     MISSING_VALUES: 35
@@ -165,7 +165,7 @@ datasets:
   source: https://open-meteo.com/en/docs
   license: CC BY 4.0; free endpoint for non-commercial use
   attribution: Open-Meteo and its weather-model providers
-  date_downloaded: '2026-12-17T00:31:06.306923+00:00'
+  date_downloaded: '2026-12-17T14:37:50.994696+00:00'
   geographic_coverage: Indian Ocean / India; global context where indicated
   coverage_dates:
   - 2026-12-17T00:00
@@ -193,7 +193,7 @@ datasets:
     - wind_direction_10m
     wind_speed_unit: ms
   refresh_metadata_file: .run/route-forecast-refresh.json
-  processed_sha256: 000dccbe3f0ff96c440ba5b4155475f81502d8793a31b4a61e50ebae402dcd84
+  processed_sha256: 2f1a669f5c64991bc42a05596c543a2b5618866f50c9af71e4937741fa49e03f
   field_status_at_refresh:
     AVAILABLE: 126
   caveat: 'Requested grid locations can contain null forecast fields. Status counts at refresh: AVAILABLE=126.

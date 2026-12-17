@@ -1,0 +1,213 @@
+/* The original deep-water palette is the default. Use one root attribute
+   so dialogs rendered outside the app shell and native controls also match. */
+.ocean-tools .theme-switch {color:#ffce83;background:#ffce8310;border:1px solid #ffce8326}
+.ocean-tools .theme-switch:hover {background:#ffce8324;color:#ffda9b}
+.ocean-tools .theme-switch:focus-visible {outline:2px solid var(--teal);outline-offset:2px}
+@media (min-width:951px) and (max-width:1320px) {
+ .header-frame {gap:10px}
+ .ocean-header nav {gap:9px}
+ .ocean-tools {gap:1px}
+ .ocean-tools button {padding-inline:7px}
+}
+@media (max-width:440px) {
+ .header-frame {gap:6px}
+ .ocean-tools button {padding:7px}
+ .ocean-brand {gap:6px}
+}
+@media (max-width:355px) {
+ .ocean-tools button[title="Ocean intelligence (Ctrl + K)"] {padding-inline:4px}
+ .ocean-brand {font-size:14px}
+ .ocean-brand img {width:27px}
+}
+
+:root[data-theme=light] {
+ color-scheme:light;
+ --bg:#eef4f8;--panel:#fff;--line:#d1e0e9;--text:#122e43;--muted:#48667a;
+ --teal:#007665;--blue:#175fa7;--amber:#914d00;
+ --soft:#f4f8fb;--tint-teal:#def5ef;--tint-blue:#eaf4ff;--tint-amber:#fff5df;
+ --plum:#7146aa;--tint-plum:#f3edff;--solid:#047969;--hover:#e8f2f8;
+ --lift:0 2px 5px #183b5505,0 5px 15px #1f455709;
+ --land:#e2eddd;--coast:#73998e;--water:#cbe9f5;--port-fill:#fff;
+ --ship:#007a68;--fishing:#155ca1;--attention:#ab5400;
+ --optimal:#007463;--pilot:#1764bc;--lane:#557ba1;
+ --container-route:#007363;--tanker-route:#7734b0;--bulk-route:#b54321;
+}
+:root[data-theme=light] .app-shell.marine-ui {
+ --surface:var(--panel);--text:#122e43;--muted:#48667a;--dim:#476477;--border:var(--line);
+ --mint:var(--teal);--sky:var(--blue);
+ background:radial-gradient(ellipse at 10% -18%,#dbf4f1,transparent 50%),var(--bg);
+}
+:root[data-theme=light] .marine-ui {
+ & :is(select,input,textarea) {color-scheme:light;accent-color:var(--teal)}
+ & input::placeholder {color:#607d8f}
+ & :is(button,a,select,summary):focus-visible {outline:2px solid var(--teal);outline-offset:2px}
+ & :is(.ocean-header,.glass,.ocean-inspector,.agent-timeline) {background:var(--panel);box-shadow:var(--lift)}
+ & .ocean-brand>span span {color:var(--teal)}
+ & :is(.ocean-tools button,.ocean-clock,.ocean-header nav button) {color:var(--muted)}
+ & .ocean-tools .theme-switch {background:#eaf0ff;border-color:#d6e1f5;color:#355691}
+ & .ocean-tools kbd {background:var(--soft)}
+ & .ocean-tools .event-state {color:var(--amber)}
+ & :is(.ocean-tools .event-state[data-online=true],.ocean-header nav button[aria-current],.ocean-header nav button:hover) {color:var(--teal)}
+ & .ocean-header nav.nav-open {background:var(--panel);border-color:var(--line);box-shadow:0 10px 28px #1e455c26}
+ & .ocean-header nav.nav-open button[aria-current] {background:var(--tint-teal)}
+ & .primary {background:var(--solid);border-color:var(--solid);color:white;box-shadow:0 3px 9px #00766321}
+ & .primary:hover {background:#005f54}
+ & .secondary {background:var(--panel);border-color:#bfd2df;color:var(--text)}
+ & :is(.secondary,.ocean-tools button,.quick-nav button,.switch-row button):hover {background:var(--hover);color:var(--teal)}
+ & .badge.teal {background:var(--tint-teal);color:#056855;border-color:#b8e6dc}
+ & .badge.blue {background:var(--tint-blue);color:var(--blue);border-color:#bfdbfa}
+ & .badge.muted {background:#edf3f6;color:var(--muted);border-color:#cbdde7}
+ & .badge.amber {background:var(--tint-amber);color:var(--amber);border-color:#f1d8a8}
+ & .error-banner {background:#fff1ed;color:#91391e;border-color:#f4ccbf}
+
+ /* Overview */
+ & .ocean-stat {background:linear-gradient(110deg,white 28%,color-mix(in srgb,var(--tint) 8%,white));border-color:var(--line);box-shadow:var(--lift)}
+ & .ocean-stat[data-scene=port] {--tint:#206ebb}
+ & .ocean-stat[data-scene=buoy] {--tint:#754abc}
+ & .ocean-stat[data-scene=leaf] {--tint:#348146}
+ & .ocean-stat[data-scene=rupee] {--tint:#bd6c0a}
+ & .ocean-stat:hover {border-color:var(--tint)}
+ & .ocean-stat>span {color:#334f65}
+ & .ocean-stat>span svg {color:var(--tint)}
+ & :is(.switch-row,.vessel-view) {background:#eaf1f6;border-color:var(--line)}
+ & :is(.switch-row,.vessel-view) button[aria-pressed=true] {background:white;color:var(--teal);box-shadow:0 1px 5px #24354e21}
+ & .forecast-reading {background:linear-gradient(120deg,#f1fafc,#e2f1fd);border-color:#cbdfef}
+ & :is(.forecast-reading>p,.forecast-reading>small,.readings span,.readings small) {color:var(--muted)}
+ & :is(.layer-controls button,.source-list button>div) {color:#284860}
+ & .layer-controls button:nth-child(2) svg {color:var(--blue)}
+ & .layer-controls button:nth-child(3) svg {color:var(--plum)}
+ & .layer-controls button:nth-child(4) svg {color:var(--amber)}
+ & .layer-controls .toggle {background:#8aa1b1}
+ & .layer-controls .toggle.on {background:var(--solid)}
+ & .layer-controls .toggle:after {background:white}
+ & .timeline-empty .flow-node {background:var(--soft);color:var(--muted)}
+ & :is(.timeline-title>span,.timeline-title small,.timeline-empty p,.timeline-event b,.timeline-event small,.timeline-event span,.observation-time) {color:var(--muted)}
+ & :is(.timeline-title,.timeline-event,.timeline-events,.agent-timeline) {border-color:var(--line)}
+
+ /* Chart controls and SVG overlays */
+ & .map-container {border-color:#bed4df}
+ & .ocean-map {background:var(--water);color:var(--text)}
+ & .ocean-vignette {box-shadow:inset 0 0 100px #397a9e16}
+ & :is(.chart-tools button,.ocean-map-controls,.ocean-layer-menu,.ocean-legend,.ocean-context-note,.ocean-following,.ocean-map-bottom-right button) {
+  background:#ffffffef;border-color:#b5cedc;color:#26465c;box-shadow:0 3px 12px #33587018;
+ }
+ & .map-container :is(.ocean-map-controls button,.ocean-legend>span,.ocean-layer-menu label,.ocean-layer-menu p,.ocean-compass span,.ocean-layer-menu strong) {color:#26465c;text-shadow:none}
+ & .map-container :is(.ocean-map-controls button:hover,.chart-tools button:hover,.ocean-map-bottom-right button.active) {background:var(--tint-teal);color:var(--teal)}
+ & .map-container .ocean-map-controls>span {background:var(--line)}
+ & .map-container .ocean-legend .optimal-key {background:var(--optimal)}
+ & .current-key path {stroke:var(--blue)}
+ & .map-container :is(.ocean-map-attribution,.ocean-coordinate,.ocean-scale) {color:#28495d;text-shadow:0 1px 2px white}
+ & .ocean-map[data-engine="3d"] .ocean-map-attribution {background:#ffffffe8;padding:3px;border-radius:4px}
+ & .ocean-port text {fill:#244358;stroke:#f7fcff}
+ & .ocean-port:hover text {fill:var(--teal)}
+ & .ocean-port circle:nth-of-type(2) {fill:white;stroke:#335f6b}
+ & .ocean-port circle:nth-of-type(3) {fill:#205267}
+ & .ocean-chart>text {fill:#35576b;opacity:.83}
+ & .ocean-currents path,.ocean-chart marker path {stroke:#39758a}
+ & .ocean-currents circle {fill:#156581}
+ & .ocean-grid text {fill:#34627b;opacity:.7}
+ & .ocean-routes .ocean-route-draw {stroke:var(--optimal)}
+ & .ocean-routes path[stroke="#e5ad62"] {stroke:var(--attention)}
+ & .ocean-vessel-label rect {fill:white;stroke:#afcad7}
+ & .ocean-vessel-label text {fill:var(--text)}
+ & .map-working {background:white;border-color:#96d8d1;color:var(--teal)}
+ & .map-working span {color:var(--muted)}
+
+ /* Green Route */
+ & .glass {scrollbar-color:#abc5d5 transparent}
+ & :is(.field-label,.route-departure>span,.input-pair>label,.panel-heading,.route-input-note,.safety-note,.route-departure small) {color:var(--muted)}
+ & :is(.port-picker>div:first-child,.input-pair label>div,.input-search,.route-departure input,.route-departure select,.port-options,.command-modal input) {background:var(--soft);border-color:#bfd2df;color:var(--text)}
+ & :is(.port-picker input,.input-pair input,.port-options button,.scenario,.route-passage-title,.vessel-note strong) {color:var(--text)}
+ & :is(.input-pair input[readonly],.port-options small,.port-options p,.left-panel .safety-note,.left-panel .route-input-note) {color:var(--muted)}
+ & :is(.reverse-ports,.report-button,.departure-options button) {background:var(--tint-teal);border-color:#b8e6dc;color:var(--teal)}
+ & :is(.port-options button:hover,.port-options button[aria-selected=true],.scenario:hover,.reverse-ports:hover) {color:var(--teal);background:var(--hover)}
+ & :is(.divider,.scenario,.comparison-row,.departure-options tr>*,.departure-goal+h4,.route-environment th,.route-environment td) {border-color:var(--line)}
+ & :is(.route-coverage,.route-environment,.vessel-comparison,.vessel-note,.departure-options,.why-card) {background:var(--soft);color:var(--muted);border-color:var(--line)}
+ & .route-comparison .saving-hero {background:linear-gradient(110deg,#e0f7ef,#ecf7fa);border-color:#b4dfd9}
+ & :is(.saving-hero>span,.route-passage-title svg,.route-fair-comparison svg,.vessel-note a,.vessel-note summary,.departure-options summary,.departure-options strong,.departure-goal b,.departure-options .best-slot,.route-environment td:last-child,.route-environment .route-environment-refresh) {color:var(--teal)}
+ & .right-panel :is(.saving-hero p,.saving-hero>small,.comparison-head,.comparison-row,.comparison-row small,.route-fair-comparison p,.route-fair-comparison small,.route-coverage p,.route-model-note,.route-environment th,.route-environment td small,.route-environment p,.route-environment small,.vessel-comparison p,.vessel-comparison label,.vessel-result small,.why-card p) {color:var(--muted)}
+ & :is(.comparison-row b,.route-fair-comparison b,.route-environment td,.route-environment th:first-child,.departure-goal,.departure-options h4,.vessel-result strong,.why-card b) {color:var(--text)}
+ & :is(.route-evidence,.departure-options .departure-caveat) {color:var(--amber)}
+ & .route-evidence {background:var(--tint-amber);border-color:#ead6ae}
+ & .route-evidence.supported {background:#f0faf7;color:#106452;border-color:#bcdfd2}
+ & .route-evidence :is(p,li,small) {color:inherit}
+ & .vessel-comparison button {color:var(--muted)}
+ & .vessel-result {background:white;border-color:var(--line)}
+ & .vessel-result:is(:hover,[aria-pressed=true]) {background:var(--tint-teal);border-color:#70bdae}
+ & .vessel-saved strong {color:var(--teal)}
+ & .right-panel .vessel-result small.vessel-money {color:var(--amber)}
+ & :is(.money-route,.fleet .money-card:not(.money-daily)) {background:linear-gradient(120deg,#fff9f0,#fff3db);color:#713e02;border-color:#ebd7ac}
+ & .money-card:enabled:hover {border-color:var(--amber)}
+
+ /* Data, agents, history, impact and status */
+ & :is(.data-card,.agent-card,.impact-card,.network-summary,.status-grid,.data-table-wrap,.notice) {box-shadow:var(--lift)}
+ & :is(.data-card,.agent-card,.impact-card,.status-row):hover {background:#f8fcff;border-color:#b6d2df}
+ & :is(.data-card>strong,.data-table-wrap td:first-child,.data-table-wrap th,.trace-row b,.status-row h3) {color:var(--text)}
+ & :is(.steps,.trace-row>span:first-child,.trace-row>svg,.data-table-wrap td,.impact-card>span,.impact-card strong small,.savings-overview p,.agent-number) {color:var(--muted)}
+ & .data-table-wrap :is(th,tr:hover) {background:var(--soft)}
+ & :is(td,th,.data-card-bottom,.trace-row) {border-color:var(--line)}
+ & :is(.data-icon,.agent-symbol) {background:var(--tint-teal);border-color:#bee9e0;color:var(--teal)}
+ & :is(.agent-card,.data-card):nth-child(3n+2) :is(.data-icon,.agent-symbol) {background:var(--tint-blue);border-color:#c3ddf6;color:var(--blue)}
+ & :is(.agent-card,.data-card):nth-child(3n) :is(.data-icon,.agent-symbol) {background:var(--tint-plum);border-color:#ded1ee;color:var(--plum)}
+ & .savings-overview {background:linear-gradient(115deg,#fff,#d6f5f0);border-color:#bbdedf}
+ & .savings-overview svg.sea-art {color:#199383}
+ & .status-row .status-light,.event-state i {box-shadow:none}
+
+ /* Dialogs */
+ & .modal-backdrop {background:#13324766}
+ & :is(.command-modal,.detail-modal,.demo-caption,.command-title,.command-footer,.command-answer,.command-modal form,.command-suggestions button) {color:var(--text);border-color:var(--line)}
+ & :is(.command-title>button,.quick-nav button,.command-footer,.command-answer p,.command-suggestions button,.demo-caption p,.demo-caption h3,.demo-controls small) {color:var(--muted)}
+ & :is(.command-modal form button,.command-suggestions button:hover,.demo-controls button) {background:var(--tint-teal);border-color:#bfdfdb;color:var(--teal)}
+ & :is(.detail-modal pre,.command-answer) {background:var(--soft);border-color:var(--line);color:#23485a}
+}
+
+/* Fleet planner, performance charts and daily records */
+:root[data-theme=light] .fleet-page {
+ & :is(.fi-titlebar h1,.fleet h3,.fi-port-grid strong,.vc-evidence strong,.fp-trips button,.fp-list button[aria-pressed],.fo-picks button) {color:var(--text)}
+ & :is(.fi-card,.fo-stats article,.fo-tip,.fn-caption,.fn-zoom,.fi-actions>*,.fi-row>button,.fi-row>a,.fi-date,.fleet input,.fleet select) {background:var(--panel);border-color:var(--line);box-shadow:var(--lift);color:var(--text)}
+ & :is(.fi-actions .fi-cta,.fleet .fn-plan,.fi-row .fi-cta) {color:white;background:var(--solid);border-color:var(--solid)}
+ & :is(.fi-actions .fi-cta,.fleet .fn-plan,.fi-row .fi-cta):enabled:hover {color:white;background:#005f54}
+ & :is(.fi-sim,.fp-note,.fp-list button[aria-pressed=true]) {background:var(--tint-teal);border-color:#bce5dc;color:var(--teal)}
+ & .fleet :is(.fi-warn,.fi-alert) {background:var(--tint-amber);color:var(--amber);border-color:#f2dcb6}
+ & .fi-stats {background:linear-gradient(100deg,#e0f3f2,#fff)}
+ & .fi-stats svg {color:var(--teal)}
+ & :is(.fi-toggle,.fp header h3>span) {background:#e3edf4;border-color:var(--line);color:var(--muted)}
+ & .fi-toggle button[aria-pressed=true] {background:white;color:var(--teal);box-shadow:0 1px 4px #26334e20}
+ & :is(.fi-toggle button,.fi-date button,.fi-stats em,.fleet p.fi-muted,.fleet summary,.fi-ports h3 span,.fleet th,.fo-stats article>div,.fo-stats strong span,.fleet h3>svg,.fn-zoom button,.fn-network header button,.fn-compass,.fn-selected .fn-detail,.fp-index,.fo-search,.fo-close,.fo-dialog .fo-close,.fo-chart>small,.fp-pilot>small,.fp-check>small,.vc-legend,.money-card>span) {color:var(--muted)}
+ & :is(.fi-actions>*:not(.fi-cta),.fo-search,.fn-network header button,.fn-zoom button,.fp-list button,.fp-trips button,.fi-date button,.fi-row button:not(.fi-cta),.fi-row a,.fi-toggle button,.fo-close):hover {background:var(--hover);color:var(--teal)}
+ & :is(.fi-nav button,.fleet a,.fleet button:not(.fn-plan):not(.fi-cta)):hover {color:#005847}
+ & .fo-stats article:first-child {background:linear-gradient(100deg,#e1f7ee,#f4fcfa);border-color:#b8dfd4}
+ & .fo-stats article:nth-child(2) {--stat:var(--blue)}
+ & .fo-stats article:nth-child(3) {--stat:var(--plum)}
+ & .fo-stats article:nth-child(4) {--stat:var(--amber)}
+ & .fo-stats article:first-child strong span {color:var(--mint)}
+ & .fo-find input {background:none;box-shadow:none}
+ & :is(.fp-list,.fp-trips) {scrollbar-color:#a3becf transparent}
+ & :is(.fp-meter,.fo-dot.blank,.fo-bar.blank,.fi-bars i[data-missing=true]) {background:#d6e5ee}
+ & :is(.fp-meter i,.fi-bars button[aria-pressed=true] i,.fo-bar) {background:#168678}
+ & .fo-dot {background:white}
+ & .fi-bars {background:repeating-linear-gradient(to bottom,var(--line) 0,var(--line) 1px,transparent 1px,transparent 33.33%)}
+ & .fn-map {background:radial-gradient(ellipse,#e5f7fd,var(--water))}
+ & .fn-region {fill:#47677c}
+ & .fn-port {color:#3b6079}
+ & .fn-highlight {color:var(--teal)}
+ & :is(.fn-highlight,.fn-port) text {stroke:#f7fbff;fill:var(--text)}
+ & .fn-highlight text {fill:#006451}
+ & .fn-legend i:nth-child(2) {background:var(--pilot)}
+ & .fn-legend i:nth-child(3) {background:var(--lane)}
+ & :is(.fi-map,.vc-map)>svg {background:var(--water);border-radius:9px}
+ & .fi-map svg text {fill:#34586e}
+ & .fi-map svg pattern path {stroke:#a6ccde}
+ & .fi-map svg path[fill-rule=evenodd],& .vc-map svg>path:not([fill=none]) {fill:var(--land);stroke:var(--coast)}
+ & .fi-map svg path[stroke-dasharray] {stroke:var(--attention)}
+ & .fi-map svg path[fill=none]:not([stroke-dasharray]) {stroke:var(--optimal)}
+ & .fi-key span:first-child:before {border-color:#456080}
+ & .money-daily {border-color:var(--line)}
+}
+:root[data-theme=light] .money-dialog {
+ background:var(--panel);border-color:var(--line);
+ & :is(p,button,.money-grade div+div,.money-grade small) {color:var(--muted)}
+ & .money-total {background:var(--tint-teal);color:#245d5b}
+ & .money-total strong {color:var(--teal)}
+ & :is(.money-grade,footer) {border-color:var(--line)}
+}

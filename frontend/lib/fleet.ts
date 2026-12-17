@@ -1,5 +1,6 @@
 export type Point = [number,number];
 export type Day = {
+ mdo_saved_t?:number|null; mgo_saved_t?:number|null;
  date:string; ships:number; reports:number; completed:number; included:number; pending:number;
  baseline_t:number|null; optimal_t:number|null; saved_t:number|null; co2_t:number|null; percent:number|null;
 };

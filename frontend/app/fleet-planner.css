@@ -69,7 +69,7 @@
 @media(max-width:540px){.wind-study .wind-overview{grid-template-columns:1fr}}
 .fp-context{color:var(--dim);font-size:11.5px;flex-wrap:wrap}
 .fp-context svg{color:var(--mint)}
-.fo-stats{display:grid;gap:15px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.fo-stats{display:grid;gap:clamp(9px,1vw,15px);grid-template-columns:repeat(5,minmax(0,1fr))}
 .fo-stats article{--stat:var(--mint);position:relative;padding:16px 19px;overflow:hidden;border-radius:14px;background:linear-gradient(105deg,#12232f,#10202c);border:1px solid var(--border)}
 .fo-stats article:first-child{background:linear-gradient(115deg,#12312f,#11262e);border-color:#215047}
 .fo-stats article:nth-child(2){--stat:#78bdfd}

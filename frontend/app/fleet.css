@@ -13,7 +13,7 @@
 .fi-date button{padding:10px;color:#aac1c4}
 .fi-date input{border:none;padding:0 4px;font:inherit;font-size:12px;min-height:32px;max-width:139px;color-scheme:dark}
 .fi-stats,.fi-layout,.fi-left,.fi-counts{display:grid;gap:16px;min-width:0}
-.fi-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:19px 0;border:solid var(--fi-line);border-width:1px 0;background:linear-gradient(95deg,#10312b42,transparent)}
+.fi-stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:19px 0;border:solid var(--fi-line);border-width:1px 0;background:linear-gradient(95deg,#10312b42,transparent)}
 .fi-stats>div{padding:0 20px;display:grid;gap:9px;align-content:start;border-left:1px solid var(--fi-line)}
 .fi-stats>div:first-child{border:none;color:var(--fi-teal)}
 .fi-stats span{gap:8px}

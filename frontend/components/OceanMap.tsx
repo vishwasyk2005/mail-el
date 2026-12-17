@@ -8,11 +8,15 @@ import type {
   MapCoordinate, MapGeography, MapGeometry, MapPosition, MapVessel,
   OceanMapHandle, OceanMapProps,
 } from "../lib/map-types";
+import { spaceVesselPaths } from "../lib/route-spacing";
+import { isLightMode } from "../lib/theme";
+import { satelliteColors } from "../lib/vessel-comparison";
 
 type Camera = { latitude: number; longitude: number; zoom: number };
 type Pixel = { x: number; y: number };
 type MapListener = { remove(): void };
 type GoogleMap = {
+  setOptions(options: Record<string, unknown>): void;
   moveCamera(options: { center: { lat: number; lng: number }; zoom: number }): void;
   getCenter(): { lat(): number; lng(): number } | undefined;
   getZoom(): number | undefined;
@@ -41,7 +45,7 @@ const DEFAULT_CAMERA: Camera = { latitude: 14.35, longitude: 72.8, zoom: 6.65 };
 const INDIA_CAMERA: Camera = { latitude: 20.5, longitude: 76.5, zoom: 4.7 };
 let hasPlayedMapIntro = false;
 const EMPTY: never[] = [];
-const MAP_COLORS = { teal: "#56ddc0", blue: "#77b7ec", amber: "#f0bc72" };
+const MAP_COLORS = { teal: "var(--ship, #56ddc0)", blue: "var(--fishing, #77b7ec)", amber: "var(--attention, #f0bc72)" };
 const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
 const ease = (x: number) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const validPosition = (p: MapPosition) => Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180;
@@ -108,18 +112,21 @@ function loadGoogleMaps(key: string): Promise<MapsRuntime> {
   return mapsScriptPromise;
 }
 
-const GOOGLE_STYLE = [
-  { elementType: "geometry", stylers: [{ color: "#1b3033" }] },
-  { elementType: "labels.text.fill", stylers: [{ color: "#708e90" }] },
-  { elementType: "labels.text.stroke", stylers: [{ color: "#17282d" }, { weight: 3 }] },
-  { featureType: "water", elementType: "geometry", stylers: [{ color: "#0a2a43" }] },
-  { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#233537" }] },
-  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: "#466260" }, { weight: 0.6 }] },
+function mapAppearance(light:boolean) {
+ const water=light?"#cbe9f5":"#0a2a43";
+ return {backgroundColor:water, styles:[
+  { elementType: "geometry", stylers: [{ color: light?"#edf1df":"#1b3033" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: light?"#466476":"#708e90" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: light?"#f4f8ef":"#17282d" }, { weight: 3 }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: water }] },
+  { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: light?"#e2eddd":"#233537" }] },
+  { featureType: "administrative", elementType: "geometry.stroke", stylers: [{ color: light?"#9fb7b6":"#466260" }, { weight: 0.6 }] },
   { featureType: "road", stylers: [{ visibility: "off" }] },
   { featureType: "poi", stylers: [{ visibility: "off" }] },
   { featureType: "transit", stylers: [{ visibility: "off" }] },
   { featureType: "administrative.land_parcel", stylers: [{ visibility: "off" }] },
-];
+ ]};
+}
 
 function MapIcon({ kind }: { kind: "plus" | "minus" | "reset" | "globe" | "compass" | "layers" }) {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -133,7 +140,7 @@ function MapIcon({ kind }: { kind: "plus" | "minus" | "reset" | "globe" | "compa
 }
 
 const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
-  googleMapsKey, vessels = EMPTY, showVesselCount = false, ports = EMPTY, route, marine = EMPTY,
+  googleMapsKey, lightMode=false, vessels = EMPTY, ports = EMPTY, route, marine = EMPTY,
   selectedVesselId, onVesselSelect,
   onVesselVisibilityChange, onLayerChange,
   previewPorts, onPortSelect, onCameraChange, focus, layers: layerOverrides, geography, worldGeography, boundaries, protectedAreas, controlInsets, className = "", hideLegend = false, cinematicIntro = true,
@@ -215,6 +222,19 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
   }, [protectedAreas, localProtectedAreas]);
   const worldScale = Math.pow(2, camera.zoom);
   const center = worldPoint(camera.longitude, camera.latitude);
+  // Layout is independent of camera centre. Panning translates the whole group,
+  // while zooming recomputes which parts are actually too close to distinguish.
+  const spacedPaths = useMemo(() => {
+    if (!route?.spaceVessels || !route.vesselLines || route.vesselLines.length < 2) return;
+    const pixels = ([lon,lat]:MapCoordinate) => {
+      const p = worldPoint(lon,lat);
+      return {x:p.x*worldScale, y:p.y*worldScale};
+    };
+    return spaceVesselPaths(route.vesselLines.map(line => line.coordinates.map(pixels)),
+      route.baseline?.coordinates.map(pixels));
+  }, [route, worldScale]);
+  const spacedStrokes = useMemo(() => spacedPaths?.map(path =>
+    path.map((p,i) => `${i ? "L" : "M"}${p.x.toFixed(2)},${p.y.toFixed(2)}`).join(" ")), [spacedPaths]);
   const project = useCallback((latitude: number, longitude: number): Pixel => {
     const p = worldPoint(longitude, latitude);
     return { x: (p.x - center.x) * worldScale + dimensions.width / 2, y: (p.y - center.y) * worldScale + dimensions.height / 2 };
@@ -352,17 +372,25 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
     return () => window.clearTimeout(timer);
   }, [camera.latitude, camera.longitude, camera.zoom]);
 
-  const fitPoints = useCallback((points: MapPosition[]) => {
+  const fitPoints = useCallback((points: MapPosition[], comparing = false) => {
     const valid = points.filter(validPosition);
     if (!valid.length) { flyTo(DEFAULT_CAMERA, DEFAULT_CAMERA.zoom); return; }
     const projected = valid.map(p => worldPoint(p.longitude, p.latitude));
-    const { latitude, longitude } = unproject((Math.min(...projected.map(p => p.x)) + Math.max(...projected.map(p => p.x))) / 2, (Math.min(...projected.map(p => p.y)) + Math.max(...projected.map(p => p.y))) / 2);
+    const midX = (Math.min(...projected.map(p => p.x)) + Math.max(...projected.map(p => p.x))) / 2;
+    const midY = (Math.min(...projected.map(p => p.y)) + Math.max(...projected.map(p => p.y))) / 2;
     const spanX = Math.max(...projected.map(p => p.x)) - Math.min(...projected.map(p => p.x));
     const spanY = Math.max(...projected.map(p => p.y)) - Math.min(...projected.map(p => p.y));
     const view = viewGeometryRef.current;
-    const zoom = Math.min(Math.log2(Math.max(160, dimensions.width - view.left - view.right - 130) / Math.max(spanX, 0.1)), Math.log2(Math.max(200, dimensions.height - 210) / Math.max(spanY, 0.1)), 9);
-    flyTo({ latitude, longitude }, clamp(zoom, 2, 10));
-  }, [dimensions, flyTo]);
+    // Leave space below the trip for all three legend entries, even when
+    // toggling the baseline causes the legend to wrap on smaller screens.
+    const top = comparing ? 78 : 105;
+    const bottom = comparing && !hideLegend ? (dimensions.width < 440 ? 166 : 148) : 105;
+    const available = Math.max(comparing ? 100 : 200, dimensions.height - top - bottom);
+    const zoom = clamp(Math.min(
+      Math.log2(Math.max(160, dimensions.width - view.left - view.right - 130) / Math.max(spanX, 0.1)),
+      Math.log2(available / Math.max(spanY, 0.1))), 2, 9);
+    flyTo(unproject(midX, midY + (bottom-top)/(2*Math.pow(2,zoom))), zoom);
+  }, [dimensions, flyTo, hideLegend]);
 
   useImperativeHandle(ref, () => ({
     flyToIndia: () => { setFollowing(null); flyTo({ latitude: 19.8, longitude: 77.5 }, 4.6, 2200); },
@@ -371,7 +399,7 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
       setFollowing(null);
       if (origin && destination) fitPoints([origin, destination]);
       else fitPoints([...(route?.optimized?.coordinates || []), ...(route?.baseline?.coordinates || []),
-        ...(route?.vesselLines?.flatMap(line => line.coordinates) || [])].map(([longitude, latitude]) => ({ latitude, longitude })));
+        ...(route?.vesselLines?.flatMap(line => line.coordinates) || [])].map(([longitude, latitude]) => ({ latitude, longitude })), !!route?.vesselLines?.length);
     },
     followVessel: id => { const vessel = validVessels.find(v => v.id === id); if (vessel) { setFollowing(id); flyTo(vessel, 8.2); } },
     showWholeMissionArea: () => { setFollowing(null); fitPoints(validVessels.length ? validVessels : validPorts); },
@@ -452,7 +480,7 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
       if (!active || !runtime.Map || !googleContainer.current) return;
       const map = new runtime.Map(googleContainer.current, {
         center: { lat: cameraRef.current.latitude, lng: cameraRef.current.longitude }, zoom: cameraRef.current.zoom,
-        disableDefaultUI: true, styles: GOOGLE_STYLE, backgroundColor: "#0a2a43", mapTypeId: "roadmap",
+        disableDefaultUI: true, ...mapAppearance(isLightMode()), mapTypeId: "roadmap",
         gestureHandling: "greedy", clickableIcons: false, tilt: 0, minZoom: 2, maxZoom: 13,
         isFractionalZoomEnabled: true, keyboardShortcuts: false,
       });
@@ -480,6 +508,10 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
       scope.gm_authFailure = previousAuthFailure;
     };
   }, [googleMapsKey, applyCamera]);
+
+  useEffect(() => {
+    mapInstance.current?.setOptions(mapAppearance(lightMode));
+  }, [lightMode]);
 
   const activate3D = async () => {
     if (engine === "3d") { setEngine(mapInstance.current ? "google" : "offline"); return; }
@@ -548,9 +580,12 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
     if (library.Polyline3DElement && layers.routes) {
       route?.vesselLines?.forEach((line, index) => {
         const polyline = new library.Polyline3DElement!({
-          strokeColor: line.color, strokeWidth: line.width, zIndex: index + 1, altitudeMode: "CLAMP_TO_GROUND"
+          strokeColor: satelliteColors[line.id] ?? line.color, strokeWidth: spacedPaths ? 4 : line.width, zIndex: index + 1, altitudeMode: "CLAMP_TO_GROUND"
         });
-        polyline.coordinates = line.coordinates.map(([lng, lat]) => ({ lat, lng }));
+        polyline.coordinates = spacedPaths ? spacedPaths[index].map(p => {
+          const {latitude:lat, longitude:lng} = unproject(p.x / worldScale, p.y / worldScale);
+          return {lat,lng};
+        }) : line.coordinates.map(([lng, lat]) => ({ lat, lng }));
         map.append(polyline); elements.push(polyline);
       });
       ([route?.baseline, route?.optimized] as const).forEach((item, index) => {
@@ -566,7 +601,7 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
       });
     }
     return () => elements.forEach(element => element.remove());
-  }, [engine, validVessels, validPorts, route, approaches, layers.vessels, layers.ports, layers.routes, onVesselSelect, onPortSelect]);
+  }, [engine, validVessels, validPorts, route, approaches, layers.vessels, layers.ports, layers.routes, onVesselSelect, onPortSelect, spacedPaths, worldScale]);
 
   const zoomBy = useCallback((delta: number) => {
     setFollowing(null);
@@ -613,6 +648,8 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
   const activeVessel = validVessels.find(v => v.id === hovered) || selectedVessel;
   const activePosition = activeVessel && project((positions[activeVessel.id] || activeVessel).latitude, (positions[activeVessel.id] || activeVessel).longitude);
   const showOffline = engine === "offline" || chartMode;
+  const baselineColor = lightMode ? (route?.vesselLines || route?.baseline?.route_source?.type==="estimated" ? "#aa5900" : "#45566f")
+    : route?.vesselLines ? "#ffc36d" : route?.baseline?.route_source?.type==="estimated" ? "#e5ad62" : "#9baaba";
   const viewportNorthWest = unproject(center.x - dimensions.width / 2 / worldScale, center.y - dimensions.height / 2 / worldScale);
   const viewportSouthEast = unproject(center.x + dimensions.width / 2 / worldScale, center.y + dimensions.height / 2 / worldScale);
   const regionCoversViewport = regionBounds && regionBounds.west <= viewportNorthWest.longitude && regionBounds.east >= viewportSouthEast.longitude && regionBounds.north >= viewportNorthWest.latitude && regionBounds.south <= viewportSouthEast.latitude;
@@ -647,8 +684,8 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
 
     {(engine !== "3d" || chartMode) && <svg className="ocean-chart" width="100%" height="100%" viewBox={`0 0 ${dimensions.width} ${dimensions.height}`} aria-label="Vessels, marine currents, ports, and computed maritime routes">
       <defs>
-        <radialGradient id={`${uid}-ocean`} cx="58%" cy="45%" r="80%"><stop stopColor="#104262" /><stop offset="0.7" stopColor="#0a2a43" /><stop offset="1" stopColor="#071b2c" /></radialGradient>
-        <linearGradient id={`${uid}-land`} x1="0" y1="0" x2="1" y2="1"><stop stopColor="#254746" /><stop offset="0.5" stopColor="#233f42" /><stop offset="1" stopColor="#152f3b" /></linearGradient>
+        <radialGradient id={`${uid}-ocean`} cx="58%" cy="45%" r="80%"><stop stopColor={lightMode?"#e1f6fc":"#104262"} /><stop offset="0.7" stopColor={lightMode?"#cbe9f5":"#0a2a43"} /><stop offset="1" stopColor={lightMode?"#b6dcec":"#071b2c"} /></radialGradient>
+        <linearGradient id={`${uid}-land`} x1="0" y1="0" x2="1" y2="1"><stop stopColor={lightMode?"#f5f6ea":"#254746"} /><stop offset="0.5" stopColor={lightMode?"#e2eddd":"#233f42"} /><stop offset="1" stopColor={lightMode?"#cfdfce":"#152f3b"} /></linearGradient>
         <filter id={`${uid}-glow`} x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="3" /></filter>
         <filter id={`${uid}-coast`} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="8" /></filter>
         <marker id={`${uid}-arrow`} markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M1 1l4 2.5L1 6" fill="none" stroke="#69b9b3" strokeWidth="1.2" /></marker>
@@ -691,12 +728,16 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
       })}</g>}
 
       {layers.routes && route && <g className="ocean-routes">
-        {route.vesselLines?.map(line => <path key={line.id} data-vessel={line.id}
-          d={pathFromCoordinates(line.coordinates)} fill="none" stroke={line.color}
-          strokeWidth={line.width} strokeLinecap="round" strokeLinejoin="round">
-          <title>{line.name} · optimal route</title>
-        </path>)}
-        {route.baseline && <path d={pathFromCoordinates(route.baseline.coordinates)} fill="none" stroke={route.vesselLines?"#ffc36d":route.baseline.route_source?.type==="estimated"?"#e5ad62":"#9baaba"} strokeWidth={route.vesselLines?2.5:1.6} strokeDasharray="5 7" opacity={route.vesselLines?1:0.65}><title>{route.baseline.route_source?.label || 'Earlier modelled sea route'}</title></path>}
+        {route.vesselLines && <g fill="none" strokeLinecap="round" strokeLinejoin="round"
+          transform={spacedStrokes ? `translate(${dimensions.width/2-center.x*worldScale} ${dimensions.height/2-center.y*worldScale})` : undefined}>
+          {spacedStrokes?.map((d,i) => <path key={i} d={d} stroke={lightMode?"#f9ffff":"#041721"} strokeOpacity=".9" strokeWidth="6.5" />)}
+          {route.vesselLines.map((line,i) => <path key={line.id} data-vessel={line.id}
+            d={spacedStrokes?.[i] ?? pathFromCoordinates(line.coordinates)} stroke={line.color}
+            strokeWidth={spacedStrokes ? 3.5 : line.width}>
+            <title>{line.name} · optimal route{spacedStrokes ? " · spaced for clarity" : ""}</title>
+          </path>)}
+        </g>}
+        {route.baseline && <path d={pathFromCoordinates(route.baseline.coordinates)} fill="none" stroke={baselineColor} strokeWidth={route.vesselLines?2.5:1.6} strokeDasharray="5 7" opacity={route.vesselLines?1:0.65}><title>{route.baseline.route_source?.label || 'Earlier modelled sea route'}</title></path>}
         {route.baseline?.route_source?.estimated_joins?.map((join,i)=><path key={i} d={pathFromCoordinates(join)} fill="none" stroke="#e5ad62" strokeWidth="3"><title>Estimated port connection</title></path>)}
         {route.optimized && <>
           <path d={pathFromCoordinates(route.optimized.coordinates)} fill="none" stroke="#4fdbbc" strokeWidth="13" opacity="0.1" />
@@ -810,10 +851,11 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
     {following && <button className="ocean-following" onClick={() => setFollowing(null)}><i /> Following {validVessels.find(v => v.id === following)?.name || following}<span>×</span></button>}
 
     {!hideLegend && <div className="ocean-legend">
-      {layers.routes && route?.baseline && <span><i className="baseline-key" style={{borderColor:route.vesselLines?"#ffc36d":route.baseline.route_source?.type==="estimated"?"#e5ad62":"#9baaba"}}/>Baseline route</span>}
+      {layers.routes && spacedStrokes && <span className="spacing-key">Lines spaced for clarity</span>}
+      {layers.routes && route?.baseline && <span><i className="baseline-key" style={{borderColor:baselineColor}}/>Baseline route</span>}
       {layers.routes && route?.optimized && <span><i className="optimal-key"/>Optimal route</span>}
       {layers.routes && route?.vesselLines?.map(line => <span key={line.id} style={{color:line.color,fontWeight:600}}>
-        <i style={{background:line.color,width:13,height:3,borderRadius:3}} />{line.name}
+        <i style={{background:line.color,width:17,height:3,borderRadius:3}} />{line.name}
       </span>)}
       {layers.vessels && <><span><i style={{ background: MAP_COLORS.teal }} />Vessel</span><span><i style={{ background: MAP_COLORS.blue }} />Fishing</span></>}
       {layers.currents && !!visibleMarine.length && <span className="current-key"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="none" stroke="#7abfff" strokeWidth="1.5" d="M2 14 13 3M5 3h8v8"/></svg>Forecast currents</span>}
@@ -827,7 +869,7 @@ const OceanMap = forwardRef<OceanMapHandle, OceanMapProps>(function OceanMap({
         {!!googleMapsKey && <button className={engine === "3d" ? "active" : ""} onClick={() => { setChartMode(false); void activate3D(); }} disabled={threeStatus === "loading" || threeStatus === "unavailable"} title={threeStatus === "unavailable" ? "3D is unavailable; standard map remains operational" : "Explore Google photorealistic 3D"}>{threeStatus === "loading" ? "Loading 3D…" : "3D"}</button>}
       </div>
     </div>
-    <span className="ocean-sr-only" role="status">{googleStatus}. {showVesselCount && `${validVessels.length} located vessels, `}{validMarine.length} current samples.</span>
+    <span className="ocean-sr-only" role="status">{googleStatus}. {validMarine.length} current samples.</span>
 
     <style jsx>{`
       .ocean-map{position:relative;width:100%;height:100%;min-height:380px;overflow:hidden;background:#0a2a43;isolation:isolate;touch-action:none;color:#a9bfb9;font-family:inherit;user-select:none}

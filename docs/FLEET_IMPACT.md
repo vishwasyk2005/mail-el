@@ -2,6 +2,22 @@
 
 Open [Fleet planner](http://127.0.0.1:8000/?view=fleet) to choose routes for a trial. The [daily port-call estimates](http://127.0.0.1:8000/?view=fleet&case=ports) show individual ship reports and exclusions. The [AIS daily totals](http://127.0.0.1:8000/?view=fleet&case=ais) still require continuous position records. Keep the views separate because the same sailing can appear in several places. Dates use Indian Standard Time. A blank means the saving is unknown. Zero means the model found no saving.
 
+## How much is the saved fuel worth?
+
+Select **Est. money saved** to see the tonnes, fuel prices, exchange rate and sources. Overview counts the latest run for each directional port pair only when its forecast evidence qualifies. The fleet planner counts assessed trips for the selected arrival period. The two totals cover different samples and can overlap.
+
+The app multiplies the saved metric tonnes of each fuel by its [Mumbai delivered price](https://commodityscope.com/places/mumbai) in US dollars, then converts to rupees at the [FBIL reference rate published by RBI](https://www.rbi.org.in/). It includes increases in auxiliary fuel as costs and rounds the result after aggregation. The displayed tonnes and unit rates can be rounded. A dash indicates insufficient evidence or missing inputs.
+
+| Model fuel | Price benchmark | USD/t on 16 Dec 2026 | CommodityScope series |
+|---|---|---:|---|
+| Heavy fuel oil or unspecified fuel | Very low sulphur fuel oil, 0.5% | 824.92 | CS-BUNK-INBOM-VLSFO05-DLV |
+| Marine diesel oil | Marine gas oil, 0.5% | 1,394.30 | CS-BUNK-INBOM-MGO05-DLV |
+| Low-sulphur marine gas oil | Marine gas oil, 0.1% | 1,402.10 | CS-BUNK-INBOM-MGO01-DLV |
+
+The bundled exchange rate is ₹92.1442 per US dollar on 17 Dec 2026. These benchmarks estimate the replacement cost of saved fuel at the quoted dates. They do not establish actual purchase prices, a national average, or net voyage profit.
+
+For automatic updates, configure `COMMODITYSCOPE_API_KEY` in the server environment with access to all three [price feeds](https://commodityscope.com/tools/api) and restart the app. With a key, the server checks the feeds and RBI at startup and every six hours. Reload the dashboard to see newly downloaded values. If an update fails, the last complete dated prices remain visible. Without a key the app uses a saved price set.
+
 ## Which routes should we try first?
 
 The [planner](../frontend/lib/fleet.ts) uses assessed passages with reported arrivals in the last 7, 14 or 30 days. Each direction counts as a separate route. Choose up to five routes for a trial.

@@ -45,6 +45,22 @@ def test_legacy_partial_savings_are_excluded_without_modifying_history(isolated_
     assert storage.recent_missions() == [mission]
 
 
+def test_cost_mix_follows_same_latest_supported_routes(isolated_store):
+    tanker = legacy_route('tanker',fuel=2)
+    tanker['fuel_model']={'vessel_profile':{'variable_fuel':'MDO','fixed_fuel':'MDO'}}
+    storage.save_mission(tanker)
+    bulk = legacy_route('bulk',fuel=1,reverse=True)
+    bulk['fuel_model']={'vessel_profile':{'variable_fuel':'HFO','fixed_fuel':'MGO'}}
+    bulk['baseline']['fixed_fuel_t']=.56
+    bulk['optimized']['fixed_fuel_t']=.58
+    storage.save_mission(bulk)
+    summary=storage.impact_summary()
+    assert summary['fuel_saved_t']==3 and summary['mdo_saved_t']==2 and summary['mgo_saved_t']==-.02
+    storage.save_mission(legacy_route('partial', complete=False))
+    summary=storage.impact_summary()
+    assert summary['fuel_saved_t']==1 and summary['mdo_saved_t']==0 and summary['mgo_saved_t']==-.02
+
+
 def test_segment_proven_legacy_savings_remain_included(isolated_store):
     storage.save_mission(legacy_route(fuel=2))
     summary = storage.impact_summary()

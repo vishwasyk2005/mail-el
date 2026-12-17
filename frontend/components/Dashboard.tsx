@@ -4,8 +4,11 @@ import {AnimatePresence,motion} from 'framer-motion';
 import {ArrowUpDown,Clock3,Maximize2,Minimize2,Navigation,Route as RouteIcon,Anchor,ArrowDown,ArrowRight,ArrowUpRight,BookOpen,Check,ChevronDown,ChevronRight,CircleHelp,Compass,Database,Download,Eye,Flag,Globe2,Layers,Leaf,Loader2,Network,Pause,Play,Radio,RefreshCw,Search,ShieldCheck,Ship,Sparkles,TriangleAlert,Waves,Wind,X} from 'lucide-react';
 import OceanMap from './OceanMap';
 import FleetImpact from './FleetImpact';
+import MoneySaved,{PriceContext} from './MoneySaved';
+import {routeFuelMix} from '../lib/fuel-prices';
+import {isLightMode,saveTheme,themeKey} from '../lib/theme';
 import VesselComparison from './VesselComparison';
-import {vesselLines} from '../lib/vessel-comparison';
+import {evidencePreview,vesselLabel,vesselLines,type ComparisonView} from '../lib/vessel-comparison';
 import DepartureWindow from './DepartureWindow';
 import RouteEnvironmentComparison from './RouteEnvironmentComparison';
 import {routeComparisonComplete} from '../lib/route-evidence';
@@ -20,9 +23,9 @@ const isVisibleMission=(mission:any)=>mission?.type==='route';
 const isVisibleTrace=(entry:Trace)=>SUPPORTED_AGENTS.has(entry.agent)&&(!entry.output?.mission_type||entry.output.mission_type==='route')&&(!entry.output?.mission_id||/^route-/.test(entry.output.mission_id));
 const visibleMission=(mission:any)=>({...mission,trace:(mission.trace||[]).filter(isVisibleTrace),...(Array.isArray(mission.execution_scope)?{execution_scope:mission.execution_scope.filter((id:string)=>SUPPORTED_AGENTS.has(id))}:{})});
 function visibleBootstrap(raw:any):Bootstrap{
- const stats=Object.fromEntries(Object.entries(raw.stats||{}).filter(([key])=>['live_vessels','vessels','ports','fuel_saved_t','co2_avoided_t','recorded_ais_observations','unique_route_scenarios'].includes(key))) as Record<string,number>;
+ const stats=Object.fromEntries(Object.entries(raw.stats||{}).filter(([key])=>['ports','fuel_saved_t','mdo_saved_t','mgo_saved_t','co2_avoided_t','recorded_ais_observations','unique_route_scenarios','unsupported_route_scenarios'].includes(key))) as Record<string,number>;
  return {...emptyBootstrap,providers:(raw.providers||[]).filter((p:any)=>SUPPORTED_PROVIDERS.has(p.id)),stats,
-  ports:raw.ports||[],vessels:raw.vessels||[],marine:raw.marine||[],vessel_profiles:raw.vessel_profiles||[],
+  fuel_prices:raw.fuel_prices,ports:raw.ports||[],vessels:raw.vessels||[],marine:raw.marine||[],vessel_profiles:raw.vessel_profiles||[],
   agents:(raw.agents||[]).filter((a:any)=>SUPPORTED_AGENTS.has(a.id)).map((a:any)=>{
    const output=a.last_output;const unsupported=output?.mission_id&&!/^route-/.test(output.mission_id)||output?.mission_type&&output.mission_type!=='route';
    return unsupported?{...a,status:'IDLE',last_output:null,execution_ms:null}:a;
@@ -45,6 +48,18 @@ function sourceTone(status:string){
 }
 function Empty({title,detail}:{title:string;detail:string}){return <div className="empty"><Radio size={25}/><b>{title}</b><p>{detail}</p></div>}
 export default function Dashboard(){
+ const [lightMode,setLightMode]=useState(isLightMode);
+ const toggleTheme=()=>{saveTheme(!lightMode);setLightMode(!lightMode)};
+ useEffect(()=>{
+  const sync=(event:StorageEvent)=>{
+   if(event.key!==themeKey&&event.key!==null)return;
+   const light=event.newValue==='light';
+   document.documentElement.dataset.theme=light?'light':'dark';
+   setLightMode(light);
+  };
+  window.addEventListener('storage',sync);
+  return ()=>window.removeEventListener('storage',sync);
+ },[]);
  const [data,setData]=useState<Bootstrap>(emptyBootstrap),[view,setView]=useState<Mission>(currentView),[key,setKey]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(''),[route,setRoute]=useState<any>(null),[trace,setTrace]=useState<Trace[]>([]),[selected,setSelected]=useState<Vessel|null>(null),[focus,setFocus]=useState<any>(null),[origin,setOrigin]=useState(''),[destination,setDestination]=useState(''),[customSpeed,setSpeed]=useState(12),[customFuel,setFuel]=useState(20),[plannedAt,setPlannedAt]=useState(''),[layers,setLayers]=useState({vessels:true,ports:true,currents:true,routes:true,boundaries:true,grid:true}),[commandOpen,setCommandOpen]=useState(false),[command,setCommand]=useState(''),[answer,setAnswer]=useState(''),[detail,setDetail]=useState<any>(null),[catalog,setCatalog]=useState<any[]>([]),[datasetQuery,setDatasetQuery]=useState(''),[demo,setDemo]=useState(false),[demoStep,setDemoStep]=useState(0),[paused,setPaused]=useState(false),[clock,setClock]=useState(''),[wsState,setWsState]=useState('CONNECTING');
  const [expanded,setExpanded]=useState(false);
  const [center,setCenter]=useState({latitude:14.35,longitude:72.8});
@@ -69,7 +84,7 @@ export default function Dashboard(){
  },[expanded]);
  const [profileId,setProfileId]=useState('');
  const [compared,setCompared]=useState<any[]>([]);
- const [solo,setSolo]=useState(false);
+ const [comparisonView,setComparisonView]=useState<ComparisonView>('spaced');
  const [showBaseline,setShowBaseline]=useState(false);
  const compareAll=profileId==='all';
  const profile=data.vessel_profiles?.find(p=>p.id===profileId);
@@ -94,8 +109,9 @@ export default function Dashboard(){
  const mapRoute=useMemo(()=>showingGroup?{
    port_access:checkedRoute.port_access,
    baseline:showBaseline?checkedRoute.baseline:undefined,
-   vesselLines:vesselLines(compared,checkedRoute,solo)
- }:checkedRoute,[showingGroup,checkedRoute,showBaseline,compared,solo]);
+   spaceVessels:comparisonView==='spaced',
+   vesselLines:vesselLines(compared,checkedRoute,comparisonView==='single')
+ }:checkedRoute,[showingGroup,checkedRoute,showBaseline,compared,comparisonView]);
 
  const [refreshError,setRefreshError]=useState('');
  const refreshing=useRef(false);
@@ -136,7 +152,7 @@ export default function Dashboard(){
      origin_id:origin,destination_id:destination,speed_knots:12,...(departure?{planned_at:departure.toISOString()}:{})
     }),result=>{
      if(result.routes?.length!==3)throw new Error('The vessel comparison is incomplete. Please retry.');
-     setCompared(result.routes);setRoute(result.routes[0]);setSolo(false);setShowBaseline(false);
+     setCompared(result.routes);setRoute(result.routes[0]);setComparisonView('spaced');setShowBaseline(false);
     });
    }
    if(windowHours&&waitingBurn!==''&&(!Number.isFinite(+waitingBurn)||+waitingBurn<0||+waitingBurn>500)){
@@ -183,7 +199,7 @@ export default function Dashboard(){
   }
   setEditPlan(true);setOrigin(from);setDestination(to);setProfileId('chattanooga');setSpeed(12);
   setWindowChoice(0);setPlannedAt('');setWaitingBurn('');setError('');
-  setCompared([]);setRoute(null);setSolo(false);setShowBaseline(false);
+  setCompared([]);setRoute(null);setComparisonView('spaced');setShowBaseline(false);
   setSelected(null);setFocus(null);go('route');window.scrollTo(0,0);
  };
  const isMap=['control','route'].includes(view);
@@ -193,11 +209,13 @@ export default function Dashboard(){
  const marine=useMemo(()=>data.marine.map(m=>({...m,current_velocity:m.current_speed_ms??m.current_velocity??null})),[data.marine]);
  const mapVessels=useMemo(()=>data.vessels.map(v=>{return {...v,heading:v.course,track:(v.track||[]).map(p=>Array.isArray(p)?p:[p.longitude,p.latitude]).filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])) as [number,number][]}}),[data.vessels]);
  useEffect(()=>{if(route&&window.innerWidth<=1170){setEditPlan(false);window.scrollTo(0,0)}},[route?.id]);
+ // Keep the current zoom when inspecting another vessel on the same trip.
+ const fitTarget=showingGroup?compared:route;
  useEffect(()=>{
-   if(!route || view!=='route')return;
+   if(!fitTarget || view!=='route')return;
    const timer=setTimeout(()=>mapRef.current?.flyToRoute(),150);
    return ()=>clearTimeout(timer);
- },[expanded,editPlan,view,route]);
+ },[expanded,editPlan,view,fitTarget]);
  const showVessel=(v:any)=>{const vessel=data.vessels.find(x=>x.id===v.id)||v;chooseVessel(vessel);setDetail({title:vessel.name||'Vessel',data:{mmsi:vessel.mmsi,latitude:vessel.latitude,longitude:vessel.longitude,speed_knots:vessel.speed,course_degrees:vessel.course,observed_at:vessel.timestamp,source:vessel.source,provenance:vessel.provenance}})};
 
  const localMarine=useMemo(()=>{
@@ -228,8 +246,8 @@ export default function Dashboard(){
    if(checkedRoute)mapRef.current?.flyToRoute();
    else mapRef.current?.flyToRoute(departurePort,arrivalPort);
  };
- return <div className={`app-shell marine-ui view-${view} ${view==='fleet'?'fleet-page':''} ${demo?'presentation':''}`}>
- <OceanHeader view={view} go={go} connection={wsState} command={()=>setCommandOpen(true)}
+ return <PriceContext.Provider value={data.fuel_prices}><div className={`app-shell marine-ui view-${view} ${view==='fleet'?'fleet-page':''} ${demo?'presentation':''}`}>
+ <OceanHeader view={view} go={go} connection={wsState} lightMode={lightMode} toggleTheme={toggleTheme} command={()=>setCommandOpen(true)}
     context={()=>setDetail({title:'Operational context',data:{mode:'Decision-support prototype',websocket:wsState,providers:data.providers.map(p=>({name:p.name,status:p.status})),notice:'Route estimates require human review.'}})}/>
 
  <main className="main">
@@ -249,14 +267,15 @@ export default function Dashboard(){
  </div>}
  {isMap&&<>
  {view==='control'&&<div className="ocean-stats">
-  <Metric label="Vessels loaded" scene="ship" value={visibleMetric(data.stats.vessels??data.vessels.length)} note={loading?'Loading AIS…':num(data.stats.live_vessels??0)+' live AIS vessels'} action={()=>setPanel('sources')}/>
   <Metric label="Ports in India" scene="port" value={visibleMetric(indianPorts.length)} note="Directory entries" action={()=>{setFocus(null);setDetail({title:'Ports in India',kind:'indian-ports'})}}/>
   <Metric label="Marine forecasts" scene="buoy" value={visibleMetric(marine.length)} note="Sample locations" action={()=>setPanel('map')}/>
   <Metric label="Estimated fuel saved" scene="leaf" value={visibleMetric(data.stats.fuel_saved_t,2)} unit="t" note="Across route plans" action={()=>go('impact')}/>
+  <MoneySaved view="overview" scope="Latest forecast-supported plan for each port pair. Repeat plans count once."
+   tonnes={!loading&&data.stats.unique_route_scenarios>data.stats.unsupported_route_scenarios?data.stats.fuel_saved_t:null}
+   mdo={data.stats.mdo_saved_t} mgo={data.stats.mgo_saved_t}/>
  </div>}
  <div className={`operations ${expanded?'chart-expanded':''} ${route?'has-passage':''} ${editPlan?'':'planner-closed'}`}>
- <div className="map-container"><OceanMap ref={mapRef} controlInsets={{left:0,right:0}}
-   showVesselCount={view==='control'}
+ <div className="map-container"><OceanMap ref={mapRef} lightMode={lightMode} controlInsets={{left:0,right:0}}
    previewPorts={view==='route'&&!route&&origin!==destination?{departure:origin,arrival:destination}:undefined}
    onCameraChange={({latitude,longitude})=>setCenter({latitude,longitude})}
    onLayerChange={(field,visible)=>setLayers(l=>({...l,[field]:visible}))}
@@ -279,7 +298,7 @@ export default function Dashboard(){
   <select aria-label="Vessel profile" value={profileId} disabled={!!busy} onChange={e=>setProfileId(e.target.value)}>
    <option value="">Custom speed and fuel</option>
    {data.vessel_profiles?.length===3&&<option value="all">Compare all vessel profiles</option>}
-   {data.vessel_profiles?.map(p=><option key={p.id} value={p.id}>{p.ship_type} · {p.name}</option>)}
+   {data.vessel_profiles?.map(p=><option key={p.id} value={p.id}>{vesselLabel(p)}</option>)}
   </select>
  </label>
  {compareAll?<div className="vessel-note">
@@ -291,7 +310,7 @@ export default function Dashboard(){
   <label>FUEL AT THIS SPEED<div><input aria-label="Fuel burn at this cruise speed in tonnes per day" type="number" min="1" max="500" step="any" value={fuel} readOnly={!!profile} onChange={e=>setFuel(+e.target.value)}/><span>t/day</span></div></label>
  </div>
  {profile?<div className="vessel-note">
-  <strong>{profile.name} · {profile.dwt.toLocaleString('en-IN')} DWT</strong>
+  <strong>{vesselLabel(profile)} · {profile.dwt.toLocaleString('en-IN')} DWT</strong>
   {profile.hydrodynamics&&<p>{profile.overall_m} m long · {profile.beam_m} m beam · {profile.draft_m} m draft<br/>{num(profile.engine_mcr_kw)} kW rated power</p>}
   <p>{profile.rate_note} {profile.scope_note}</p>
   <a href={profile.source_url} target="_blank" rel="noreferrer">Vessel sheet ↗</a> · Both routes use 12 kn.
@@ -311,7 +330,7 @@ export default function Dashboard(){
  </section>}
  {view==="route"&&route&&<section className="right-panel glass" key={showingGroup?compared[0].forecast_reference_time:route.id}>
  {showingGroup&&<VesselComparison routes={compared} selected={route} onSelect={setRoute}
-  solo={solo} setSolo={setSolo} showBaseline={showBaseline} setShowBaseline={setShowBaseline}/>}
+  mode={comparisonView} setMode={setComparisonView} showBaseline={showBaseline} setShowBaseline={setShowBaseline}/>}
 
  <RouteComparison route={route} chooseTime={fillDeparture} onInspect={()=>setDetail({title:'Route evidence & methodology',data:{route_labels:{baseline:route?.baseline?.route_source || 'Earlier modelled sea route',optimal:'Fuel-saving route selected from the assessed candidates using forecast conditions and coverage. A global optimum is not certified.'},comparison:route?.evidence,departure_window:route?.departure_window,optimization:route?.optimization,assumptions:route?.assumptions,baseline_forecast:route?.baseline?.forecast,optimized_forecast:route?.optimized?.forecast,baseline_effects:route?.baseline?.environment_effects,optimized_effects:route?.optimized?.environment_effects}})}/>
  {currentMission&&<a className="report-button" href={`/api/reports/${currentMission.id}`} target="_blank" rel="noreferrer"><Download size={14}/> Open mission report <ArrowUpRight size={14}/></a>}
@@ -419,7 +438,7 @@ export default function Dashboard(){
  </div>
  <div className="notice"><ShieldCheck size={22}/><p>Cached records and model forecasts have different update times. Open a provider to inspect its details.</p></div></>}
  </div>}
- <footer><span>SamudraRakshak AI</span><span>Planning prototype · Human review required</span><button onClick={()=>go("data")}>Data sources <ArrowUpRight size={13}/></button></footer>
+ <footer><span>Route Optimizer</span><span>Planning prototype · Human review required</span><button onClick={()=>go("data")}>Data sources <ArrowUpRight size={13}/></button></footer>
  </main>
  <AnimatePresence>{demo&&<motion.div className="demo-caption" initial={{opacity:0,y:20}} animate={{opacity:1,y:0}} exit={{opacity:0}} key="demo"><div><Badge>JUDGE DEMO · {demoMinutes} MIN · {String(demoStep+1).padStart(2,'0')} / {String(DEMO.length).padStart(2,'0')}</Badge><h3>{DEMO[demoStep].title}</h3><p>{DEMO[demoStep].subtitle}</p></div><div className="demo-controls"><button aria-label="Previous demo step" onClick={()=>setDemoStep(s=>Math.max(s-1,0))}><ChevronRight className="rotate-180" size={18}/></button><button aria-label={paused?'Resume demo':'Pause demo'} onClick={()=>setPaused(p=>!p)}>{paused?<Play size={18}/>:<Pause size={18}/>}</button><button aria-label="Next demo step" onClick={()=>setDemoStep(s=>Math.min(s+1,DEMO.length-1))}><ChevronRight size={18}/></button><button aria-label="Exit demo" onClick={()=>setDemo(false)}><X size={18}/></button><small>SPACE pause · ← → navigate</small></div></motion.div>}</AnimatePresence>
  <AnimatePresence>{commandOpen&&<motion.div className="modal-backdrop" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={()=>setCommandOpen(false)}><motion.div className="command-modal" role="dialog" aria-modal="true" aria-label="Ocean intelligence" initial={{y:15,scale:.98}} animate={{y:0,scale:1}} onClick={e=>e.stopPropagation()}><div className="command-title"><span><Sparkles size={19}/> Ocean intelligence</span><button onClick={()=>setCommandOpen(false)} aria-label="Close command"><X size={18}/></button></div><form onSubmit={e=>{e.preventDefault();submitCommand()}}><Search size={20}/><input autoFocus placeholder="Find a page or ask for a route" value={command} onChange={e=>setCommand(e.target.value)}/><button aria-label="Submit command" type="submit" disabled={!!busy}>{busy?<Loader2 className="spin" size={18}/>:<ArrowRight size={18}/>}</button></form><div className="quick-nav">{NAV.filter(n=>n.name.toLowerCase().includes(command.trim().toLowerCase())||n.short.toLowerCase().includes(command.trim().toLowerCase())).map(n=><button key={n.id} onClick={()=>go(n.id)}><n.icon size={16}/>{n.name}<ChevronRight size={13}/></button>)}</div><div className="command-suggestions">{['Optimize Mangaluru to Kochi'].map(s=><button key={s} onClick={()=>submitCommand(s)}><ArrowUpRight size={14}/>{s}</button>)}</div>{answer&&<div className="command-answer"><Badge>ANALYST ASSISTANT</Badge><p>{answer}</p></div>}<div className="command-footer">Select a page or enter departure and arrival ports to plan a passage.</div></motion.div></motion.div>}</AnimatePresence>
@@ -429,9 +448,9 @@ export default function Dashboard(){
   <div className="india-port-list">{indianPorts.map(port=><button className="secondary" key={port.id} onClick={()=>{
    setDetail(null);setSelected(null);setLayers(l=>({...l,ports:true}));setFocus({...port,zoom:9});
   }}><Anchor size={14}/>{port.name}</button>)}</div>
- </>:<><Badge tone="muted">SOURCE & METHODOLOGY</Badge><pre>{JSON.stringify(detail.data,null,2)}</pre><button className="secondary" onClick={()=>{const blob=new Blob([JSON.stringify(detail.data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='samudra-evidence.json';a.click();URL.revokeObjectURL(url)}}><Download size={14}/> Download evidence JSON</button></>}
+ </>:<><Badge tone="muted">SOURCE & METHODOLOGY</Badge><pre>{JSON.stringify(detail.data,evidencePreview,2)}</pre><button className="secondary" onClick={()=>{const blob=new Blob([JSON.stringify(detail.data,evidencePreview,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='route-optimizer-evidence.json';a.click();URL.revokeObjectURL(url)}}><Download size={14}/> Download evidence JSON</button></>}
  </div></div>}
- </div>
+ </div></PriceContext.Provider>
 }
 function PortPicker({label,ports,value,onChange}:{label:string;ports:Bootstrap['ports'];value:string;onChange:(s:string)=>void}){const [query,setQuery]=useState(''),[open,setOpen]=useState(false),[active,setActive]=useState(0);const chosen=ports.find(p=>p.id===value);const results=ports.filter(p=>`${p.name} ${p.country} ${p.id}`.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(b.country==='India')-Number(a.country==='India')).slice(0,35);const choose=(id:string)=>{onChange(id);setOpen(false);setQuery('')};return <div className="port-picker"><div><Anchor size={14}/><input aria-label={label} role="combobox" aria-expanded={open} aria-controls={`${label.replaceAll(' ','-')}-options`} autoComplete="off" placeholder="Search real world ports" value={open?query:chosen?.name||''} onFocus={()=>{setOpen(true);setQuery('');setActive(0)}} onChange={e=>{setQuery(e.target.value);setOpen(true);setActive(0)}} onBlur={()=>setTimeout(()=>setOpen(false),180)} onKeyDown={e=>{if(e.key==='ArrowDown'){e.preventDefault();setActive(i=>Math.min(i+1,results.length-1))}if(e.key==='ArrowUp'){e.preventDefault();setActive(i=>Math.max(0,i-1))}if(e.key==='Enter'&&results[active]){e.preventDefault();choose(results[active].id)}if(e.key==='Escape')setOpen(false)}}/><ChevronDown size={12}/></div>{open&&<div className="port-options" id={`${label.replaceAll(' ','-')}-options`} role="listbox">{results.map((p,i)=><button key={p.id} role="option" aria-selected={i===active} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(p.id)}><b>{p.name}</b><small>{p.country||'Country unavailable'}</small></button>)}{!results.length&&<p>No matching cached port</p>}</div>}</div>}
 
@@ -443,6 +462,7 @@ function RouteComparison({route,onInspect,chooseTime}:{route:any;onInspect:()=>v
  if(route.passage_recalculation_reason)return <Empty title="Recalculate this passage" detail={route.passage_recalculation_reason}/>;
  const evidence=route.evidence;
  const vessel=route.fuel_model?.vessel_profile;
+ const shipType=vessel?vesselLabel(vessel):'Custom vessel';
  const selection=route.baseline?.route_source?.selection;
  const highestFuel=selection?.method==='highest_estimated_fuel';
  const comparisonComplete=routeComparisonComplete(route);
@@ -458,6 +478,8 @@ function RouteComparison({route,onInspect,chooseTime}:{route:any;onInspect:()=>v
   <div className="panel-heading"><span>PASSAGE COMPARISON</span><Badge tone={supported?'teal':'amber'}>MODEL ESTIMATE</Badge></div>
   <h3 className="route-passage-title" aria-label="Calculated passage"><span>{route.origin?.name||route.origin?.id||'Departure'}</span><ArrowRight size={14}/><span>{route.destination?.name||route.destination?.id||'Arrival'}</span></h3>
   <div className="saving-hero"><span>{comparisonComplete?'ESTIMATED FUEL SAVING':'SAVING NOT ESTABLISHED'}</span><strong>{comparisonComplete?<>{num(route.savings?.fuel_pct,2)}<em>%</em></>:'—'}</strong><p>{comparisonComplete?`${num(route.savings?.fuel_t,3)} tonnes fuel · ${num(route.savings?.co2_t,3)} tonnes CO₂`:'Complete forecasts are needed for both routes.'}</p><small>{!comparisonComplete?'Recalculate this passage to check and fill missing forecast data.':highestFuel?'Compared with the highest-fuel eligible AIS path at the same cruise speed.':hasSaving?'Compared with the baseline route at the same cruise speed.':excludedCandidates?'No lower-fuel alternative met the forecast-coverage requirements.':'No lower-fuel passage found in the evaluated candidates.'}</small></div>
+  <MoneySaved view="route" {...routeFuelMix(route,comparisonComplete)} vessel={shipType}
+   scope={`${route.origin?.name||'Departure'} → ${route.destination?.name||'Arrival'} · ${shipType} · ${num(route.optimized?.speed_knots,1)} kn on both routes`}/>
   <div className="route-fair-comparison"><Compass size={14}/><p>Same cruise speed: <b>{num(route.optimized?.speed_knots,1)} kn</b><small>{departure?`Departure ${sourceTimeLabel(departure)}`:'Departure time unavailable'}</small></p></div>
   <section className={`route-evidence ${supported?'supported':'limited'}`} aria-label="Forecast evidence quality">
    <div>{supported?<ShieldCheck size={15}/>:<TriangleAlert size={15}/>}<b>{supported?'Forecast-supported estimate':insufficient?'Insufficient forecast coverage':evidence?'Limited forecast evidence':'Coverage assessment unavailable'}</b></div>
@@ -472,7 +494,7 @@ function RouteComparison({route,onInspect,chooseTime}:{route:any;onInspect:()=>v
   </>}
   <RouteEnvironmentComparison baseline={route.baseline} optimal={route.optimized}/>
   {vessel&&<section className="vessel-note" aria-label="Vessel used for both routes">
-    <strong>{vessel.name} · {vessel.ship_type}</strong>
+    <strong>{vesselLabel(vessel)}</strong>
     <p>{vessel.reference_tpd} t/day at {vessel.speed_knots} kn · {vessel.draft_m} m reference draft</p>
     {vessel.hydrodynamics&&<details className="wave-method">
       <summary>How waves affect this vessel</summary>
@@ -492,7 +514,7 @@ function RouteComparison({route,onInspect,chooseTime}:{route:any;onInspect:()=>v
      </>}
      <p>Estimated wind area {num(vessel.frontal_area_m2,0)} m² at full load. Draft clearance has not been checked.</p>
      {route.baseline.aux_sensitivity_t&&<p>Changing only auxiliary fuel use gives {route.baseline.aux_sensitivity_t.map((v:number)=>num(v,2)).join('–')} t on the baseline and {route.optimized.aux_sensitivity_t.map((v:number)=>num(v,2)).join('–')} t on the optimal path.</p>}
-     <a href={vessel.source_url} target="_blank" rel="noreferrer">{vessel.source_label} ↗</a><br/>
+     <a href={vessel.source_url} target="_blank" rel="noreferrer">Vessel data sheet ↗</a><br/>
      <a href={vessel.area_source} target="_blank" rel="noreferrer">Wind area ↗</a> · <a href={vessel.carbon_source} target="_blank" rel="noreferrer">CO₂ factors ↗</a>
     </details>
    </section>}

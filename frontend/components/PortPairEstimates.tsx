@@ -3,6 +3,7 @@ import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {ArrowRight,Download,Leaf,RefreshCw,Ship,Wind} from 'lucide-react';
 import {api,num} from '../lib/types';
 import FleetPlanner,{type OpenRoute,type FleetHeading} from './FleetPlanner';
+import MoneySaved from './MoneySaved';
 import {formatDay,formatTonnes,istDate,portPairCsv,type PortPair,type PortPairReport} from '../lib/fleet';
 
 const stamp=(value:string)=>new Date(value).toLocaleString('en-IN',{
@@ -74,6 +75,7 @@ export default function PortPairEstimates({heading,map,planning,showDay,openRout
    <div><span><Wind/>Potential CO₂ avoided</span><strong>{formatTonnes(d.co2_t)}</strong><small>From modelled fuel use</small></div>
    <div><span><Ship/>Passages assessed</span><strong>{d.included} <em>/ {d.completed}</em></strong><small>Reported pairs on {formatDay(d.date)}</small></div>
    <div><span>Days with estimates</span><strong>{days.filter(x=>x.included).length} <em>/ 30</em></strong><small>{count} of {data.voyages.length} passages assessed</small></div>
+   <MoneySaved view="daily" tonnes={d.saved_t} scope={'Modelled container ship trips arriving on '+formatDay(d.date)+' · Port calls'}/>
   </div>
   <div className="fi-layout">
    <div className="fi-left">

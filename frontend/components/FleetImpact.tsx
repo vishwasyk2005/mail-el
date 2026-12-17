@@ -6,6 +6,7 @@ import {dailyCsv,formatDay,formatTonnes,istDate,shiftDay,type Fleet,type Passage
 import PortPairEstimates from './PortPairEstimates';
 import type {FleetHeading,OpenRoute} from './FleetPlanner';
 import VoyageCase from './VoyageCase';
+import MoneySaved from './MoneySaved';
 
 const localTime=(value:string)=>new Date(value).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 const project=([lon,lat]:Point)=>[(lon-65)*15,(27.5-lat)*15.6];
@@ -185,6 +186,8 @@ function DailyFleet({ports}:{ports:Port[]}) {
    <div><span><Wind/>Potential CO₂ avoided</span><strong>{formatTonnes(d.co2_t)}</strong><small>{d.included?'Based on the reference fuels':'Requires a fuel comparison'}</small></div>
    <div><span><Ship/>Voyages assessed</span><strong>{num(d.included)} <em>/ {num(d.completed)}</em></strong><small>Of recorded domestic arrivals</small></div>
    <div><span><MapPin/>Ships near Indian ports</span><strong>{num(report.nearby)}</strong><small>Within 25 km · {num(report.ports)} ports tracked</small></div>
+   <MoneySaved view="daily" tonnes={d.saved_t} mdo={d.mdo_saved_t} mgo={d.mgo_saved_t}
+    scope={'Assessed AIS voyages arriving on '+formatDay(d.date)+' · Reference ship profiles'}/>
   </div>
   <div className="fi-layout">
    <div className="fi-left">

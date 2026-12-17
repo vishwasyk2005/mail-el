@@ -32,6 +32,7 @@ def groups(ships=None,ports=PORTS,conflicts=None):
 def test_real_arrival_local_day_and_no_zero_when_no_estimate():
     days,jobs,meta = groups()
     assert len(jobs)==1 and meta['ports']==2
+    assert days[DAY]['voyages'][0]['profile']=='Oil Tanker'
     assert days[DAY]['reports']==5 and days[DAY-fleet.DAY]['reports']==1
     assert not days[DAY-fleet.DAY]['voyages']
     assert fleet.summarise(days[DAY])['saved_t'] is None
@@ -52,6 +53,9 @@ def test_weighted_aggregation_and_real_zero():
     day['voyages'][1].update(status='included',baseline_t=80,optimal_t=79,saved_t=1,co2_t=3)
     summary=fleet.summarise(day)
     assert summary['percent']==1 and summary['co2_t']==3 and summary['included']==2
+    assert summary['mdo_saved_t']==1 and summary['mgo_saved_t']==0
+    day['voyages'][0].update(kind='bulk carrier',mgo_saved_t=-.035)
+    assert fleet.summarise(day)['mgo_saved_t']==-.035
 
 
 def test_import_is_repeatable_and_separate(tmp_path,monkeypatch):

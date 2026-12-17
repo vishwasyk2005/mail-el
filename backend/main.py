@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse,FileResponse
 from fastapi.staticfiles import StaticFiles
 from backend import config
 from backend.schemas import RouteRequest,CommandRequest,VesselComparisonRequest
-from backend.services import storage
+from backend.services import fuel_prices, storage
 from backend.services.data_catalog import records,catalog,vessels as historical_vessels,read_json
 from backend.services.geospatial import haversine
 from backend.services.route_optimizer import compare_searches,optimize_route,RouteUnavailable
@@ -50,7 +50,7 @@ async def on_ais(observation):
         last_broadcast[mmsi]=stamp
         await manager.broadcast('ais',observation)
 async def verify_providers():
-    await asyncio.gather(gfw.search('MANGALORE',1),llm.explain('Report readiness in one sentence.',{'platform':'SamudraRakshak AI','mode':'decision support','numerical_engines':'authoritative'}),return_exceptions=True)
+    await asyncio.gather(gfw.search('MANGALORE',1),llm.explain('Report readiness in one sentence.',{'platform':'Route Optimizer','mode':'decision support','numerical_engines':'authoritative'}),return_exceptions=True)
 
 async def update_fleet():
     # Record new arrivals even when nobody has the dashboard open.
@@ -64,6 +64,8 @@ async def update_fleet():
 
 @asynccontextmanager
 async def lifespan(app):
+    if config.COMMODITYSCOPE_API_KEY:
+        track_task(fuel_prices.refresh_prices(config.COMMODITYSCOPE_API_KEY))
     if config.LIVE_ENABLED and config.AISSTREAM_API_KEY:track_task(ais.run(on_ais))
     track_task(verify_providers())
     track_task(route_forecasts.run())
@@ -75,7 +77,7 @@ async def lifespan(app):
     for task in list(background_tasks):task.cancel()
     await asyncio.gather(*background_tasks,return_exceptions=True)
 
-app=FastAPI(title='SamudraRakshak AI',version='1.0.0',description='Unified maritime decision-support engine with auditable real-data provenance.',lifespan=lifespan)
+app=FastAPI(title='Route Optimizer',version='1.0.0',description='Unified maritime decision-support engine with auditable real-data provenance.',lifespan=lifespan)
 app.add_middleware(CORSMiddleware,allow_origins=['*'],allow_methods=['*'],allow_headers=['*'])
 
 def get_vessels():
@@ -144,7 +146,7 @@ def public_config():return {'google_maps_key':config.GOOGLE_MAPS_API_KEY}
 @app.get('/api/bootstrap')
 def bootstrap():
     v=get_vessels();p=records('ports')
-    return {'providers':providers(),'stats':{'live_vessels':sum(x['provenance']=='LIVE' for x in v),'vessels':len(v),'ports':len(p),
+    return {'providers':providers(),'fuel_prices':fuel_prices.current_prices(),'stats':{'ports':len(p),
         **storage.impact_summary(),'recorded_ais_observations':storage.ais_count()},
         'ports':p,'vessels':v[:1000],'marine':current_marine_samples(),'agents':agent_states(),
         'vessel_profiles':[profile.describe() for profile in PROFILES.values()],
@@ -315,7 +317,7 @@ def compare_vessels(request):
                 forecast_loader=corridor, recorded_forecast_loader=recorded,
                 forecast_enricher=repair if not searches else None, defer_comparison=True)
         except RouteUnavailable as exc:
-            raise HTTPException(422, f'{profile.name} · {exc}') from exc
+            raise HTTPException(422, f'{profile.ship_type.title()} · {exc}') from exc
         searches.append(search)
     return {'routes': compare_searches(searches)}
 

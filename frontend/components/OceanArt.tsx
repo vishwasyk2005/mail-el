@@ -1,5 +1,5 @@
 /** Decorative maritime vignettes. No chart or observation data. */
-export type Scene = 'ship' | 'port' | 'buoy' | 'leaf';
+export type Scene = 'ship' | 'port' | 'buoy' | 'leaf' | 'rupee';
 export default function OceanArt({scene}:{scene:Scene}) {
  return <svg className={`sea-art art-${scene}`} viewBox="0 0 148 90" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
    <circle cx="91" cy="48" r="35" fill="currentColor" fillOpacity=".075" strokeOpacity=".13"/>
@@ -7,6 +7,14 @@ export default function OceanArt({scene}:{scene:Scene}) {
    <path d="M25 43h16m-10-5h16m74 2h13m-8-5h14M17 61h128" opacity=".3"/>
    <path d="M40 29q4-1 6 3 2-4 6-4m58-10q4-1 6 3 2-4 6-4" opacity=".65"/>
    <g strokeWidth="1.4">
+    {scene==='rupee'&&<>
+     <circle cx="97" cy="36" r="24" fill="currentColor" fillOpacity=".12"/>
+     <circle cx="97" cy="36" r="20" opacity=".55"/>
+     <path d="M90 25h15m-15 6h15m-14-6h4a6.5 6.5 0 0 1 0 13h-4l11 10" strokeWidth="2.4"/>
+     <path d="M50 46v12c0 5 29 5 29 0V46m-29 6c0 5 29 5 29 0"/>
+     <ellipse cx="64.5" cy="46" rx="14.5" ry="4" fill="currentColor" fillOpacity=".2"/>
+     <path d="M64 22v10m-5-5h10m59 16v8m-4-4h8"/>
+    </>}
     {scene==='ship'&&<>
      <path d="M45 47V30h11v17m-14-17v-5h17v5zM50 25V14m-4 6h8M62 46V35h14v10m3 0V35h14v10m3 0V35h14v6M79 35v-9h14v9m3 0v-9h14v9"/>
      <path d="M39 46h61l8-5h23l-9 12-7 9H49z" fill="currentColor" fillOpacity=".17"/>

@@ -16,4 +16,5 @@ LLM_API_KEY = os.getenv('LLM_API_KEY', os.getenv('GROQ_API_KEY', ''))
 LLM_MODEL = os.getenv('LLM_MODEL', 'llama-3.3-70b-versatile')
 GOOGLE_MAPS_API_KEY = os.getenv('GOOGLE_MAPS_API_KEY', '')
 LIVE_ENABLED = os.getenv('ENABLE_LIVE_AIS', 'true').lower() == 'true'
+COMMODITYSCOPE_API_KEY = os.getenv('COMMODITYSCOPE_API_KEY', '').strip()
 ROUTE_FORECAST_AUTO_REFRESH = os.getenv('ROUTE_FORECAST_AUTO_REFRESH', 'true').lower() == 'true'

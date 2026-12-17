@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {Activity, CircleHelp, Compass, Database, Expand, Leaf, Menu, Minimize, Network, Search, Server, Ship, X} from 'lucide-react';
+import {Activity, CircleHelp, Compass, Database, Expand, Leaf, Menu, Minimize, Moon, Network, Search, Server, Ship, Sun, X} from 'lucide-react';
 import type {Mission} from '../lib/types';
 
 export const NAV = [
@@ -18,8 +18,9 @@ export function currentView():Mission {
  return NAV.find(n=>n.id===id)?.id??'control';
 }
 
-type Props={view:Mission; go:(v:Mission)=>void; connection:string; command:()=>void; context:()=>void};
-export default function OceanHeader({view,go,connection,command,context}:Props){
+type Props={view:Mission; go:(v:Mission)=>void; connection:string; command:()=>void; context:()=>void; lightMode:boolean; toggleTheme:()=>void};
+export default function OceanHeader({view,go,connection,command,context,lightMode,toggleTheme}:Props){
+ const themeLabel=lightMode?'Switch to dark mode':'Switch to light mode';
  const [menu,setMenu]=useState(false);
  const [full,setFull]=useState(false);
  useEffect(()=>{
@@ -32,8 +33,8 @@ export default function OceanHeader({view,go,connection,command,context}:Props){
  function visit(id:Mission){setMenu(false);go(id)}
  return <header className="ocean-header">
    <div className="header-frame">
-    <button className="ocean-brand" onClick={()=>visit('control')} aria-label="SamudraRakshak AI home">
-      <img src="/favicon.svg?v=2" width={37} height={37} alt=""/><span>Samudra<span>Rakshak</span><sup>AI</sup></span>
+    <button className="ocean-brand" onClick={()=>visit('control')} aria-label="Route Optimizer home">
+      <img src="/favicon.svg?v=2" width={37} height={37} alt=""/><span>Route <span>Optimizer</span></span>
     </button>
     {menu&&<button className="nav-dismiss" aria-label="Close navigation" onClick={()=>setMenu(false)}/>}
     <nav aria-label="Main navigation" className={menu?'nav-open':''} id="main-nav">
@@ -46,6 +47,9 @@ export default function OceanHeader({view,go,connection,command,context}:Props){
        <i/>{connection==='CONNECTED'?'Connected':connection.toLowerCase()}
       </button>
       <button aria-label="Open ocean intelligence" title="Ocean intelligence (Ctrl + K)" onClick={()=>{setMenu(false);command()}}><Search size={18}/><kbd>Ctrl K</kbd></button>
+      <button type="button" className="theme-switch" title={themeLabel} aria-label={themeLabel} onClick={toggleTheme}>
+       {lightMode?<Moon size={18}/>:<Sun size={18}/>}
+      </button>
       <button title="Operational context" aria-label="Operational context" onClick={()=>{setMenu(false);context()}}><CircleHelp size={18}/></button>
       <button title={full?'Exit fullscreen':'Fullscreen'} aria-label={full?'Exit fullscreen':'Presentation fullscreen'} onClick={()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})}}>{full?<Minimize size={17}/>:<Expand size={17}/>}</button>
       <button className="nav-toggle" aria-label="Main menu" aria-expanded={menu} aria-controls="main-nav" onClick={()=>setMenu(!menu)}>{menu?<X size={21}/>:<Menu size={21}/>}</button>

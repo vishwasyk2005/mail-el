@@ -925,7 +925,7 @@ def _compare_passages(origin, destination, a, b, land, safety_buffer_km, cutoff,
         evidence_notes = ['Fuel and windage parameters are illustrative and require vessel-specific calibration; these are model estimates, not measured voyage savings.',
                           f'Coverage means valid model fields were available within the {field.max_distance_km:g} km sampling radius; it does not establish forecast accuracy or local navigational safety.']
         if profile:
-            evidence_notes[0] = (f'{profile.name} uses a published reference of about {profile.reference_tpd:g} t/day '
+            evidence_notes[0] = (f'The {profile.ship_type.lower()} profile uses a published reference of about {profile.reference_tpd:g} t/day '
                                  f'at {speed_knots:g} kn. Fuel savings are modelled. No onboard measurements validate this passage.')
             evidence_notes.extend([profile.rate_note, profile.scope_note,
                                    'Wave resistance uses a fixed-speed adaptation of Lang & Mao (2021). Nonzero waves require height, period and direction. The 12 kn power check uses estimated engine demand and published rated power.',
